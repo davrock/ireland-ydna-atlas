@@ -1,0 +1,175 @@
+import * as d3 from 'd3';
+import type { CompositionItem, IrelandAtlasData } from '../types';
+
+export function showTip(evt: MouseEvent, html: string): void {
+  const tip = document.getElementById('atlas-tooltip');
+  if (!tip) return;
+  tip.innerHTML = html;
+  tip.hidden = false;
+  const x = Math.min(window.innerWidth - 310, evt.clientX + 14);
+  const y = Math.min(window.innerHeight - 130, evt.clientY + 14);
+  tip.style.left = `${Math.max(8, x)}px`;
+  tip.style.top = `${Math.max(8, y)}px`;
+}
+
+export function hideTip(): void {
+  const tip = document.getElementById('atlas-tooltip');
+  if (tip) tip.hidden = true;
+}
+
+export function renderComposition(
+  data: IrelandAtlasData,
+  mode: 'all' | 'resolved' | 'enrichment',
+  onSelectClade: (clade: string) => void
+): void {
+  const stackedEl = document.getElementById('comp-stacked-bar');
+  const chartEl = document.getElementById('comp-chart');
+  const subEl = document.getElementById('comp-subtitle');
+  if (!stackedEl || !chartEl) return;
+
+  const topItems =
+    mode === 'resolved'
+      ? data.composition.top_summary.filter((x) => x.bucket !== 'Unrefined Basal R1b')
+      : data.composition.top_summary;
+
+  if (subEl) {
+    if (mode === 'all') {
+      subEl.textContent = `All ${data.meta.ie_total_testers.toLocaleString()} Ireland-EKA SNP-tested men on FTDNA Discover (incl. unrefined basal R-M269/L151/P312 kits).`;
+    } else if (mode === 'resolved') {
+      subEl.textContent = `All ${data.meta.resolved_total_ie.toLocaleString()} resolved Irish lines (excluding ${data.meta.unrefined_r1b_ie_testers.toLocaleString()} unrefined basal R1b kits): ${data.meta.resolved_non_l21_pct.toFixed(1)}% are Non-L21.`;
+    } else {
+      subEl.textContent = `Irish share relative to global FTDNA known-origin share (>1.0x = enriched in Ireland; <1.0x = higher outside Ireland).`;
+    }
+  }
+
+  // Stacked summary bar
+  const totalForStack = d3.sum(topItems, (d) => d.ie_count);
+  stackedEl.innerHTML = `
+    <div class="ie-stack-bar">
+      ${topItems
+        .map((d) => {
+          const pct = totalForStack ? (100 * d.ie_count) / totalForStack : 0;
+          const lbl = pct >= 9 ? `${pct.toFixed(1)}%` : '';
+          return `<div class="ie-stack-seg" style="width:${pct.toFixed(2)}%;background:${d.color};" title="${d.label}: ${d.ie_count.toLocaleString()} (${pct.toFixed(2)}%)">${lbl}</div>`;
+        })
+        .join('')}
+    </div>
+    <div class="ie-stack-legend">
+      ${topItems
+        .map((d) => {
+          const pct = totalForStack ? (100 * d.ie_count) / totalForStack : 0;
+          return `<span><span class="ie-swatch" style="background:${d.color};"></span><strong>${d.clade}:</strong> ${d.ie_count.toLocaleString()} (${pct.toFixed(1)}%)</span>`;
+        })
+        .join('')}
+    </div>
+  `;
+
+  // Horizontal bar chart of non-L21 lineages
+  const rows: CompositionItem[] = data.composition.non_l21_breakdown
+    .slice(0, 16)
+    .filter((d) => (mode === 'enrichment' ? d.ie_enrichment !== null : d.ie_count > 0));
+
+  chartEl.innerHTML = '';
+  const width = Math.max(640, chartEl.clientWidth || 820);
+  const margin = { top: 26, right: 90, bottom: 38, left: 220 };
+  const rowH = 26;
+  const height = margin.top + margin.bottom + rows.length * rowH;
+
+  const valOf = (d: CompositionItem): number => {
+    if (mode === 'resolved') return d.resolved_share_pct ?? 0;
+    if (mode === 'enrichment') return d.ie_enrichment ?? 0;
+    return d.ie_share_pct;
+  };
+
+  const maxVal = d3.max(rows, valOf) || 1;
+  const x = d3.scaleLinear().domain([0, maxVal * 1.15]).range([margin.left, width - margin.right]);
+  const y = d3.scaleBand().domain(rows.map((d) => d.clade)).range([margin.top, height - margin.bottom]).padding(0.22);
+
+  const svg = d3.select(chartEl).append('svg').attr('viewBox', `0 0 ${width} ${height}`).style('width', '100%').style('height', 'auto');
+
+  svg
+    .append('text')
+    .attr('x', margin.left)
+    .attr('y', 16)
+    .style('font-size', '12px')
+    .style('font-weight', '700')
+    .style('fill', 'var(--ink-muted)')
+    .text(
+      mode === 'enrichment'
+        ? 'Non-L21 Lineages — Irish Enrichment vs. Global Average (1.0x dashed line)'
+        : mode === 'resolved'
+          ? 'Non-L21 Lineages — % of Resolved Irish Lineages (Excluding Unrefined Basal R1b)'
+          : 'Non-L21 Lineages — % of All Ireland-EKA Testers'
+    );
+
+  if (mode === 'enrichment' && x.domain()[1] >= 1) {
+    svg
+      .append('line')
+      .attr('x1', x(1))
+      .attr('x2', x(1))
+      .attr('y1', margin.top)
+      .attr('y2', height - margin.bottom)
+      .attr('stroke', '#dc2626')
+      .attr('stroke-dasharray', '4,4')
+      .attr('stroke-width', 1.5);
+  }
+
+  svg
+    .append('g')
+    .attr('transform', `translate(0,${height - margin.bottom})`)
+    .call(
+      d3.axisBottom(x).ticks(6).tickFormat((v) => (mode === 'enrichment' ? `${v}x` : `${v}%`))
+    )
+    .selectAll('text')
+    .style('fill', 'var(--ink-muted)');
+
+  svg
+    .append('g')
+    .attr('transform', `translate(${margin.left},0)`)
+    .call(
+      d3.axisLeft(y).tickFormat((cl) => {
+        const hit = rows.find((r) => r.clade === cl);
+        return hit ? hit.label.slice(0, 32) : cl;
+      })
+    )
+    .selectAll('text')
+    .style('fill', 'var(--ink)')
+    .style('font-size', '11px');
+
+  svg
+    .selectAll('rect.bar')
+    .data(rows)
+    .join('rect')
+    .attr('class', 'bar')
+    .attr('x', margin.left)
+    .attr('y', (d) => y(d.clade) ?? 0)
+    .attr('width', (d) => Math.max(2, x(valOf(d)) - margin.left))
+    .attr('height', y.bandwidth())
+    .attr('rx', 4)
+    .attr('fill', (d) => d.color)
+    .style('cursor', 'pointer')
+    .on('mousemove', (evt, d) => {
+      showTip(
+        evt,
+        `<strong>${d.label}</strong><br/>Ireland-EKA: <b>${d.ie_count.toLocaleString()}</b> (${d.ie_share_pct.toFixed(2)}% of all IE)<br/>Resolved share: <b>${(d.resolved_share_pct ?? 0).toFixed(2)}%</b><br/>IE vs Global: <b>${d.ie_enrichment ?? '—'}x</b><br/><em>Click to open router card</em>`
+      );
+    })
+    .on('mouseleave', hideTip)
+    .on('click', (_evt, d) => onSelectClade(d.clade));
+
+  svg
+    .selectAll('text.val')
+    .data(rows)
+    .join('text')
+    .attr('class', 'val')
+    .attr('x', (d) => x(valOf(d)) + 6)
+    .attr('y', (d) => (y(d.clade) ?? 0) + y.bandwidth() / 2 + 4)
+    .style('font-size', '11px')
+    .style('font-weight', '600')
+    .style('fill', 'var(--ink-muted)')
+    .text((d) =>
+      mode === 'enrichment'
+        ? `${(d.ie_enrichment ?? 0).toFixed(2)}x`
+        : `${valOf(d).toFixed(2)}% (${d.ie_count.toLocaleString()})`
+    );
+}

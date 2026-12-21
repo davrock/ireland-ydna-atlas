@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ireland Y-DNA Landscape &amp; Subclade Router (FTDNA Discover)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23064e3b'/%3E%3Cpath d='M10 8h12v3.5h-4v9h4V24H10v-3.5h4v-9h-4V8z' fill='%23a7f3d0'/%3E%3C/svg%3E" />
+    <meta
+      name="description"
+      content="Aggregate, GDPR-clean interactive landscape of all 22,400+ Ireland-EKA SNP-tested men on FTDNA Discover: R-L21 vs. Non-L21 breakdown, Subclade & Project Router, 12-Nation Enrichment Heatmap, Ireland & North Atlantic Ancient DNA Map, and Diversification Waves."
+    />
+    <meta name="theme-color" content="#064e3b" />
+    <link rel="canonical" href="https://davrock.github.io/ireland-ydna-atlas/" />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <nav class="tier-bar" aria-label="Y-DNA Atlas Suite navigation">
+      <div class="tier-bar-inner">
+        <div class="tier-crumbs">
+          <span style="font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin-right:0.3rem;">Y-DNA Atlas Suite:</span>
+          <a class="tier-link" href="https://davrock.github.io/ydna-world-atlas/">Tier 1 &middot; World Y-DNA</a>
+          <span class="tier-sep">&rsaquo;</span>
+          <a class="tier-link" href="https://davrock.github.io/r1b-macro-atlas/">Tier 2 &middot; Macro R1b</a>
+          <span class="tier-sep">&rsaquo;</span>
+          <span class="tier-current">Regional &middot; Ireland Y-DNA</span>
+          <span class="tier-sep">&rsaquo;</span>
+          <a class="tier-link" href="https://davrock.github.io/r-s1194-atlas/">Tier 3 &middot; Deep R-S1194</a>
+        </div>
+        <span style="color:#94a3b8;">Zero PII &middot; Public Discover aggregate snapshot</span>
+      </div>
+    </nav>
+
+    <header class="site-header editorial-header">
+      <div class="container header-inner">
+        <div class="header-brand">
+          <p class="eyebrow" style="color:#047857;">Irish Paternal Heritage &bull; Discover Aggregate Companion</p>
+          <h1>Ireland Y-DNA Landscape &amp; Subclade Router</h1>
+          <p class="subtitle">
+            <strong id="hdr-ie-testers">22,459</strong> Ireland-EKA SNP-tested men on FTDNA Discover (<span id="hdr-tree-ver">v2026.11.29</span>) — mapping Gaelic <strong>R-L21</strong> alongside the often-overlooked <strong>Non-L21</strong> Irish lineages (<strong>R-U106</strong>, <strong>I1</strong>, <strong>R-DF27</strong>, <strong>I2</strong>, <strong>R-U152</strong>, <strong>R1a</strong>, <strong>J</strong>, <strong>E</strong>, <strong>G</strong> &amp; <strong>R-S1194</strong>).
+          </p>
+        </div>
+        <div class="header-right-stack">
+          <div class="header-search-wrap">
+            <label for="global-snp-input" class="sr-only">Search SNP or subclade</label>
+            <input
+              type="search"
+              id="global-snp-input"
+              class="text-input header-search-input"
+              placeholder="Jump to SNP (e.g. L21, M222, U106, U152, FT60493, I-M223) — press /"
+            />
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn-subtle" id="theme-toggle-btn" title="Switch to Soft Dusk low-glare reading theme">&#9680; Dusk</button>
+            <button type="button" class="btn-subtle" id="share-view-btn" title="Copy direct link to current tab and clade">Share</button>
+            <button type="button" class="btn-subtle" id="glossary-toggle-btn">Glossary</button>
+            <a class="btn-subtle" href="https://www.familytreedna.com/groups/ireland-heritage/about" target="_blank" rel="noopener">Ireland yDNA &nearr;</a>
+            <a class="btn-subtle" href="https://discover.familytreedna.com/y-dna/R-L21/story" target="_blank" rel="noopener">Discover &nearr;</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="container">
+        <div id="global-snp-results" class="lookup-results" hidden></div>
+      </div>
+
+      <div class="container" id="glossary-panel" hidden>
+        <div class="glossary-card">
+          <div class="card-head-row" style="margin-bottom:0.5rem;">
+            <h2 style="margin:0;font-size:1rem;">Plain-English Glossary &amp; Reading Irish Y-DNA Honestly</h2>
+            <button type="button" class="btn-ghost" id="glossary-close-btn" style="padding:0.2rem 0.6rem;font-size:0.8rem;">Close &times;</button>
+          </div>
+          <div class="glossary-grid">
+            <div><strong>Ireland-EKA Testers:</strong> Men on FTDNA's Public Haplotree who listed Ireland as their Earliest Known Paternal Ancestor country. Over 30% more Irish lines exist here than in any single project.</div>
+            <div><strong>Resolved Below R-P312:</strong> Some kits stop at broad basal SNPs (<code>R-M269</code>, <code>R-L151</code>, <code>R-P312</code>) because they haven't taken Big Y-700 yet. Reporting both raw % and resolved % keeps the L21 vs. Non-L21 ratio mathematically honest.</div>
+            <div><strong>Parent Clade Date &ne; Arrival Date:</strong> Globetrekker dates reflect when a <em>parent</em> SNP branched — often in the Bronze Age. A downstream branch with a medieval TMRCA (e.g. ~860 CE) can easily represent a Norse, Norman, or Plantation arrival.</div>
+            <div><strong>Normalized Prevalence:</strong> Dividing a clade's count in a country by <em>total FTDNA testers in that country</em> removes testing-volume distortion so Ireland, Britain, Scandinavia, and Continental Europe can be compared fairly.</div>
+            <div><strong>Zero PII &amp; Non-Affiliation:</strong> Contains only aggregate FTDNA Discover clade counts and published ancient DNA records — zero surnames, zero kit IDs, zero scraping of Ireland yDNA project tables.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container kpi-strip" id="kpi-strip" aria-label="Key dataset metrics">
+        <div class="kpi-card">
+          <span class="kpi-label">Ireland-EKA Testers</span>
+          <span class="kpi-val" id="kpi-ie-total">—</span>
+          <span class="kpi-sub">Public FTDNA Discover total</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Confirmed Non-L21 Share</span>
+          <span class="kpi-val" id="kpi-non-l21">—</span>
+          <span class="kpi-sub" id="kpi-non-l21-sub">Of resolved Irish lines</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Clades in Router</span>
+          <span class="kpi-val" id="kpi-clades">—</span>
+          <span class="kpi-sub" id="kpi-clades-sub">Mapped to FTDNA projects</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Ancient Genomes</span>
+          <span class="kpi-val" id="kpi-ancient">—</span>
+          <span class="kpi-sub" id="kpi-ancient-sub">Ireland &amp; North Atlantic</span>
+        </div>
+      </div>
+
+      <nav class="tab-bar container" role="tablist" aria-label="Atlas sections">
+        <button type="button" class="tab-btn active" role="tab" data-tab="composition" aria-selected="true">1. Ireland Composition &amp; Non-L21</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="router" aria-selected="false">2. Subclade &amp; Project Router</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="heatmap" aria-selected="false">3. 12-Nation Enrichment</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="ancient" aria-selected="false">4. Ancient DNA Map</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="waves" aria-selected="false">5. Waves &amp; Starbursts</button>
+      </nav>
+    </header>
+
+    <main class="container ie-main">
+      <!-- TAB 1: Composition & Non-L21 -->
+      <section class="tab-panel active" id="panel-composition" role="tabpanel">
+        <div class="ie-callout">
+          <strong>Key Finding:</strong> Over <strong>one in three</strong> resolved Irish Y-DNA lineages in FTDNA Discover is <strong>non-L21</strong> — spanning <strong>R-U106</strong>, <strong>I1 (I-M253)</strong>, <strong>R-DF27</strong>, <strong>I2 (I-M223 &amp; I-P37)</strong>, <strong>R-U152</strong>, <strong>R1a (R-M420)</strong>, <strong>J</strong>, <strong>E</strong>, <strong>G</strong>, and <strong>R-S1194</strong>. Raw "all Ireland" shares appear lower only because unrefined <code>R-M269</code>/<code>R-L151</code>/<code>R-P312</code> kits sit unplaced above L21.
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Whole-Island Y-DNA Composition</h2>
+              <p class="muted" id="comp-subtitle">All Ireland-EKA SNP-tested men decomposed into R-L21, confirmed Non-L21 R1b, Non-R1b, and unrefined basal R1b.</p>
+            </div>
+            <div class="segmented" id="comp-mode-toggle">
+              <button type="button" class="seg-btn active" data-mode="all">All Ireland-EKA</button>
+              <button type="button" class="seg-btn" data-mode="resolved">Resolved Only</button>
+              <button type="button" class="seg-btn" data-mode="enrichment">IE vs. Global</button>
+            </div>
+          </div>
+          <div id="comp-stacked-bar" class="ie-stacked-wrap"></div>
+          <div id="comp-chart" class="chart-box"></div>
+        </div>
+
+        <div class="ie-two-col">
+          <div class="card">
+            <h3>Major R-L21 Gaelic &amp; Insular Dynasties</h3>
+            <p class="muted">Click any clade to open its full routing card in Tab 2.</p>
+            <div class="table-wrap"><table class="data-table" id="l21-table"></table></div>
+          </div>
+          <div class="card">
+            <h3>Major Non-L21 Lineages in Ireland</h3>
+            <p class="muted">Non-L21 R1b + Non-R1b haplogroups ranked by Ireland-EKA tester count.</p>
+            <div class="table-wrap"><table class="data-table" id="non-l21-table"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Subclade & Project Router -->
+      <section class="tab-panel" id="panel-router" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Subclade &amp; Project Router (&ldquo;Where Do I Belong?&rdquo;)</h2>
+              <p class="muted">Enter any SNP or pick a showcase clade below to see its lineage path, TMRCA vs. parent-clade bottleneck warning, country breakdown, and exact FTDNA group projects to join.</p>
+            </div>
+          </div>
+          <div class="ie-router-controls">
+            <input type="search" id="router-search-input" class="text-input" placeholder="Search SNP (e.g. R-FT60493, R-Z3006, R-L226, R-U106, I-M223, R-S11899)..." />
+            <div class="ie-pills" id="router-showcase-pills"></div>
+          </div>
+          <div id="router-result"></div>
+        </div>
+
+        <details class="card ie-cheat-sheet">
+          <summary><strong>How to Search Ireland yDNA&rsquo;s 12,000-Member Results Table Without Timing Out</strong></summary>
+          <div class="ie-cheat-body">
+            <p>The project&rsquo;s 2021 Background page still advises setting Page Size to <code>10,000</code>, which frequently times out in modern browsers. Instead:</p>
+            <ol>
+              <li>Open <strong>DNA Results &rarr; Y-DNA Results Overview</strong> and keep <strong>Page Size at 200</strong>.</li>
+              <li>Uncheck <strong>Show colorized</strong> and <strong>Show min/max/mode</strong> to cut rendering weight dramatically.</li>
+              <li>Use the <strong>Search</strong> dropdown (<em>Kit Number</em>, <em>Haplogroup</em>, or <em>Subgroup Name</em>) with <em>contains</em> instead of browsing 60 pages manually.</li>
+              <li>Note that <strong>z autosomal Researchers</strong> holds Family Finder-only/transfer kits or unplaced US/Scottish leads until a deeper Y-DNA test or Irish ancestor is confirmed.</li>
+            </ol>
+          </div>
+        </details>
+
+        <div class="card">
+          <h3>Verified FTDNA Project Directory (<span id="router-dir-count">—</span> Projects)</h3>
+          <div id="router-directory" class="ie-proj-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 12-Nation Enrichment Heatmap -->
+      <section class="tab-panel" id="panel-heatmap" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>12-Nation Normalized Prevalence &amp; Enrichment Matrix</h2>
+              <p class="muted">Compare Ireland side-by-side with Britain, Scandinavia, and Continental Europe using FTDNA Discover&rsquo;s per-country tester denominators.</p>
+            </div>
+            <div class="segmented" id="heatmap-mode-toggle">
+              <button type="button" class="seg-btn active" data-mode="prevalence">% of Country&rsquo;s Testers</button>
+              <button type="button" class="seg-btn" data-mode="ratio">Ratio vs. Ireland</button>
+            </div>
+          </div>
+          <div id="heatmap-chart" class="chart-box ie-scroll-x"></div>
+          <p class="muted" style="margin-top:0.65rem;font-size:0.82rem;">
+            Notice how <strong>R-M222</strong>, <strong>R-L226</strong>, <strong>R-CTS4466</strong>, and <strong>R-DF21</strong> peak sharply in Ireland/Scotland; <strong>I-M253</strong>, <strong>R-M420</strong>, and <strong>R-U106</strong> peak around the North Sea/Scandinavia; and <strong>R-U152</strong>, <strong>R-DF27</strong>, <strong>R-S1194</strong>, <strong>J-M172</strong>, <strong>E-V13</strong>, and <strong>G-M201</strong> peak on the Continent.
+          </p>
+        </div>
+      </section>
+
+      <!-- TAB 4: Ancient DNA Map -->
+      <section class="tab-panel" id="panel-ancient" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Ireland &amp; North Atlantic Ancient DNA Map</h2>
+              <p class="muted">Published ancient burials from FTDNA Discover (<span id="anc-summary">—</span>). Slide through time from Neolithic passage tombs to Early Medieval &amp; Viking Age sites.</p>
+            </div>
+            <div class="ie-pills" id="anc-filter-pills"></div>
+          </div>
+          <div class="ie-slider-row">
+            <label for="anc-year-slider"><strong>Up to year:</strong> <span id="anc-year-label">1600 CE</span></label>
+            <input type="range" id="anc-year-slider" min="-4500" max="1600" step="100" value="1600" />
+            <label class="ie-check"><input type="checkbox" id="anc-ie-only" /> Ireland only</label>
+          </div>
+          <div id="ancient-map-chart" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h3>Searchable Burial Catalog</h3>
+            <input type="search" id="anc-search-input" class="text-input" style="max-width:300px;" placeholder="Filter site, country, culture, or SNP..." />
+          </div>
+          <div class="table-wrap"><table class="data-table" id="anc-table"></table></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Waves & Starbursts -->
+      <section class="tab-panel" id="panel-waves" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Diversification Waves (3000 BCE &rarr; 1500 CE)</h2>
+              <p class="muted">Lineage-Through-Time branching curve for clades with &ge;5 Ireland-EKA testers — contrasting <strong>R-L21</strong>, <strong>Non-L21 R1b</strong>, and <strong>Non-R1b</strong> pulses.</p>
+            </div>
+            <div class="segmented" id="ltt-smooth-toggle">
+              <button type="button" class="seg-btn active" data-smooth="ci">68% CI Smoothed</button>
+              <button type="button" class="seg-btn" data-smooth="light">Light 100-yr</button>
+              <button type="button" class="seg-btn" data-smooth="raw">Raw Counts</button>
+            </div>
+          </div>
+          <div id="ltt-chart" class="chart-box"></div>
+        </div>
+
+        <div class="ie-two-col">
+          <div class="card">
+            <h3>Top Irish Starbursts (Polytomies)</h3>
+            <p class="muted">Ancestral founders generating 4+ surviving major branches in the same era.</p>
+            <div class="table-wrap"><table class="data-table" id="starburst-table"></table></div>
+          </div>
+          <div class="card">
+            <h3>Longest Sleeper Bottlenecks</h3>
+            <p class="muted">Clades with 600+ years between Formation and TMRCA.</p>
+            <div class="table-wrap"><table class="data-table" id="bottleneck-table"></table></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer container">
+      <p>
+        <strong>Privacy &amp; EU GDPR Notice:</strong> This atlas contains <strong>zero living-person PII</strong> — only public aggregate clade statistics and published academic ancient DNA records. Zero kit IDs, zero surnames, zero emails, and zero scraping of Ireland yDNA project member tables.
+      </p>
+      <p>
+        <strong>Attribution &amp; Non-Affiliation:</strong> Independent, non-commercial educational visualization — not affiliated with, sponsored by, or endorsed by FamilyTreeDNA / Gene by Gene, Ltd. All haplotree branch names, age estimates, and aggregate totals are credited to <a href="https://discover.familytreedna.com/" target="_blank" rel="noopener">FTDNA Discover</a>. Any removal request from FamilyTreeDNA / Gene by Gene, Ltd. will be honored immediately.
+      </p>
+    </footer>
+
+    <div id="atlas-tooltip" class="tooltip" hidden></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
