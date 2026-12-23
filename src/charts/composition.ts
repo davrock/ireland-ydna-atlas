@@ -50,7 +50,7 @@ export function renderComposition(
         .map((d) => {
           const pct = totalForStack ? (100 * d.ie_count) / totalForStack : 0;
           const lbl = pct >= 9 ? `${pct.toFixed(1)}%` : '';
-          return `<div class="ie-stack-seg" style="width:${pct.toFixed(2)}%;background:${d.color};" title="${d.label}: ${d.ie_count.toLocaleString()} (${pct.toFixed(2)}%)">${lbl}</div>`;
+          return `<div class="ie-stack-seg${/Non-R1b|Unrefined/.test(d.clade) ? ' dark-text' : ''}" style="width:${pct.toFixed(2)}%;background:${d.color};" title="${d.label}: ${d.ie_count.toLocaleString()} (${pct.toFixed(2)}%)">${lbl}</div>`;
         })
         .join('')}
     </div>
@@ -70,8 +70,9 @@ export function renderComposition(
     .filter((d) => (mode === 'enrichment' ? d.ie_enrichment !== null : d.ie_count > 0));
 
   chartEl.innerHTML = '';
-  const width = Math.max(640, chartEl.clientWidth || 820);
-  const margin = { top: 26, right: 90, bottom: 38, left: 220 };
+  const width = Math.max(280, chartEl.clientWidth || 820);
+  const narrow = width < 560;
+  const margin = { top: 26, right: narrow ? 92 : 100, bottom: 38, left: narrow ? 74 : 285 };
   const rowH = 26;
   const height = margin.top + margin.bottom + rows.length * rowH;
 
@@ -89,13 +90,19 @@ export function renderComposition(
 
   svg
     .append('text')
-    .attr('x', margin.left)
+    .attr('x', narrow ? 0 : margin.left)
     .attr('y', 16)
     .style('font-size', '12px')
     .style('font-weight', '700')
     .style('fill', 'var(--ink-muted)')
     .text(
-      mode === 'enrichment'
+      narrow
+        ? mode === 'enrichment'
+          ? 'Non-L21 lineages: Ireland vs. global average'
+          : mode === 'resolved'
+            ? 'Non-L21 lineages, % of resolved lines'
+            : 'Non-L21 lineages, % of all Irish testers'
+        : mode === 'enrichment'
         ? 'Non-L21 Lineages — Irish Enrichment vs. Global Average (1.0x dashed line)'
         : mode === 'resolved'
           ? 'Non-L21 Lineages — % of Resolved Irish Lineages (Excluding Unrefined Basal R1b)'
@@ -118,7 +125,7 @@ export function renderComposition(
     .append('g')
     .attr('transform', `translate(0,${height - margin.bottom})`)
     .call(
-      d3.axisBottom(x).ticks(6).tickFormat((v) => (mode === 'enrichment' ? `${v}x` : `${v}%`))
+      d3.axisBottom(x).ticks(narrow ? 3 : 6).tickFormat((v) => (mode === 'enrichment' ? `${v}x` : `${v}%`))
     )
     .selectAll('text')
     .style('fill', 'var(--ink-muted)');
@@ -129,7 +136,7 @@ export function renderComposition(
     .call(
       d3.axisLeft(y).tickFormat((cl) => {
         const hit = rows.find((r) => r.clade === cl);
-        return hit ? hit.label.slice(0, 32) : cl;
+        return hit && !narrow ? hit.label : cl;
       })
     )
     .selectAll('text')

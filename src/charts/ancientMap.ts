@@ -26,13 +26,14 @@ export function renderAncientMap(
     return true;
   });
 
-  const width = Math.max(660, container.clientWidth || 880);
-  const height = 470;
+  const width = Math.max(280, container.clientWidth || 880);
+  const height = width < 560 ? 400 : 470;
+  const zoomOut = Math.min(1, width / 700);
 
   const proj = d3
     .geoMercator()
     .center(irelandOnly ? [-8.0, 53.35] : [-1.5, 51.8])
-    .scale(irelandOnly ? 3900 : 1020)
+    .scale((irelandOnly ? 3900 : 1020) * (irelandOnly ? Math.min(1, width / 480) : zoomOut))
     .translate([width / 2, height / 2]);
 
   const path = d3.geoPath().projection(proj);
@@ -42,6 +43,8 @@ export function renderAncientMap(
     .attr('viewBox', `0 0 ${width} ${height}`)
     .style('width', '100%')
     .style('height', 'auto')
+    .attr('role', 'img')
+    .attr('aria-label', 'Map of ancient burials around Ireland and the North Atlantic')
     .style('background', '#dbeafe')
     .style('border-radius', '8px');
 
@@ -90,7 +93,7 @@ export function renderAncientMap(
     .style('font-size', '12px')
     .style('font-weight', '700')
     .style('fill', '#0f172a')
-    .text(`Showing ${filtered.length.toLocaleString()} burials (${filtered.filter((x) => x.country === 'Ireland').length} in Ireland) up to ${fmtYear(maxYear)}`);
+    .text(`${width < 560 ? '' : 'Showing '}${filtered.length.toLocaleString()} burials (${filtered.filter((x) => x.country === 'Ireland').length} in Ireland) up to ${fmtYear(maxYear)}`);
 
   return filtered;
 }

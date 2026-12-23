@@ -11,20 +11,28 @@
     />
     <meta name="theme-color" content="#064e3b" />
     <link rel="canonical" href="https://davrock.github.io/ireland-ydna-atlas/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Y-DNA Atlas Suite" />
+    <meta property="og:title" content="Ireland Y-DNA Atlas: what your haplogroup means in Ireland" />
+    <meta property="og:description" content="Look up any of 1,131 Y-DNA branches: how common it is in Ireland, how old it is, the closest ancient burials and which FTDNA project to join." />
+    <meta property="og:url" content="https://davrock.github.io/ireland-ydna-atlas/" />
+    <meta property="og:image" content="https://davrock.github.io/ireland-ydna-atlas/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://davrock.github.io/ireland-ydna-atlas/og.png" />
     <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="stylesheet" href="./src/suite.css" />
   </head>
   <body>
     <nav class="tier-bar" aria-label="Y-DNA Atlas Suite navigation">
       <div class="tier-bar-inner">
         <div class="tier-crumbs">
-          <span style="font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin-right:0.3rem;">Y-DNA Atlas Suite:</span>
-          <a class="tier-link" href="https://davrock.github.io/ydna-world-atlas/">Tier 1 &middot; World Y-DNA</a>
-          <span class="tier-sep">&rsaquo;</span>
-          <a class="tier-link" href="https://davrock.github.io/r1b-macro-atlas/">Tier 2 &middot; Macro R1b</a>
-          <span class="tier-sep">&rsaquo;</span>
-          <span class="tier-current">Regional &middot; Ireland Y-DNA</span>
-          <span class="tier-sep">&rsaquo;</span>
-          <a class="tier-link" href="https://davrock.github.io/r-s1194-atlas/">Tier 3 &middot; Deep R-S1194</a>
+          <span class="suite-label">Y-DNA Atlases</span>
+          <a class="tier-link" href="https://davrock.github.io/ydna-world-atlas/">World</a>
+          <a class="tier-link" href="https://davrock.github.io/r1b-macro-atlas/">R1b</a>
+          <span class="tier-current" aria-current="page">Ireland</span>
+          <a class="tier-link" href="https://davrock.github.io/r-s1194-atlas/">R-S1194</a>
         </div>
         <span style="color:#94a3b8;">Zero PII &middot; Public Discover aggregate snapshot</span>
       </div>
@@ -40,15 +48,6 @@
           </p>
         </div>
         <div class="header-right-stack">
-          <div class="header-search-wrap">
-            <label for="global-snp-input" class="sr-only">Search SNP or subclade</label>
-            <input
-              type="search"
-              id="global-snp-input"
-              class="text-input header-search-input"
-              placeholder="Jump to SNP (e.g. L21, M222, U106, U152, FT60493, I-M223) — press /"
-            />
-          </div>
           <div class="header-actions">
             <button type="button" class="btn-subtle" id="theme-toggle-btn" title="Switch to Soft Dusk low-glare reading theme">&#9680; Dusk</button>
             <button type="button" class="btn-subtle" id="share-view-btn" title="Copy direct link to current tab and clade">Share</button>
@@ -59,8 +58,21 @@
         </div>
       </div>
 
+      <div class="container suite-hero" role="search">
+        <label for="atlas-lookup-input">What does your haplogroup mean? Enter your SNP</label>
+        <input type="search" id="atlas-lookup-input" placeholder="R-M222, U106, I-M223&hellip;" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" />
+        <div class="suite-tries"><span>Try</span>
+          <button type="button" class="example-chip" data-try="R-M222">R-M222</button>
+          <button type="button" class="example-chip" data-try="R-L226">R-L226</button>
+          <button type="button" class="example-chip" data-try="R-U106">R-U106</button>
+          <button type="button" class="example-chip" data-try="I-M253">I-M253</button>
+          <button type="button" class="example-chip" data-try="R-U152">R-U152</button>
+          <button type="button" class="example-chip" id="surprise-btn">Surprise me</button>
+        </div>
+      </div>
+
       <div class="container">
-        <div id="global-snp-results" class="lookup-results" hidden></div>
+        <div id="atlas-lookup-results" class="lookup-results" hidden></div>
       </div>
 
       <div class="container" id="glossary-panel" hidden>
@@ -79,7 +91,7 @@
         </div>
       </div>
 
-      <div class="container kpi-strip" id="kpi-strip" aria-label="Key dataset metrics">
+      <div class="container kpi-strip" id="kpi-strip" tabindex="0" role="group" aria-label="Key figures" aria-label="Key dataset metrics">
         <div class="kpi-card">
           <span class="kpi-label">Ireland-EKA Testers</span>
           <span class="kpi-val" id="kpi-ie-total">—</span>
@@ -102,18 +114,20 @@
         </div>
       </div>
 
-      <nav class="tab-bar container" role="tablist" aria-label="Atlas sections">
-        <button type="button" class="tab-btn active" role="tab" data-tab="composition" aria-selected="true">1. Ireland Composition &amp; Non-L21</button>
-        <button type="button" class="tab-btn" role="tab" data-tab="router" aria-selected="false">2. Subclade &amp; Project Router</button>
-        <button type="button" class="tab-btn" role="tab" data-tab="heatmap" aria-selected="false">3. 12-Nation Enrichment</button>
-        <button type="button" class="tab-btn" role="tab" data-tab="ancient" aria-selected="false">4. Ancient DNA Map</button>
-        <button type="button" class="tab-btn" role="tab" data-tab="waves" aria-selected="false">5. Waves &amp; Starbursts</button>
-      </nav>
+      <div class="container nav-wrap">
+        <div class="tablist" role="tablist" aria-label="Atlas sections">
+        <button type="button" role="tab" id="tab-composition" data-panel="panel-composition" aria-controls="panel-composition" aria-selected="true">1. Ireland Composition &amp; Non-L21</button>
+        <button type="button" role="tab" id="tab-router" data-panel="panel-router" aria-controls="panel-router" aria-selected="false" tabindex="-1">2. Subclade &amp; Project Router</button>
+        <button type="button" role="tab" id="tab-heatmap" data-panel="panel-heatmap" aria-controls="panel-heatmap" aria-selected="false" tabindex="-1">3. 12-Nation Enrichment</button>
+        <button type="button" role="tab" id="tab-ancient" data-panel="panel-ancient" aria-controls="panel-ancient" aria-selected="false" tabindex="-1">4. Ancient DNA Map</button>
+        <button type="button" role="tab" id="tab-waves" data-panel="panel-waves" aria-controls="panel-waves" aria-selected="false" tabindex="-1">5. Waves &amp; Starbursts</button>
+        </div>
+      </div>
     </header>
 
     <main class="container ie-main">
       <!-- TAB 1: Composition & Non-L21 -->
-      <section class="tab-panel active" id="panel-composition" role="tabpanel">
+      <section class="tab-panel" id="panel-composition" role="tabpanel" aria-labelledby="tab-composition" tabindex="0">
         <div class="ie-callout">
           <strong>Key Finding:</strong> Over <strong>one in three</strong> resolved Irish Y-DNA lineages in FTDNA Discover is <strong>non-L21</strong> — spanning <strong>R-U106</strong>, <strong>I1 (I-M253)</strong>, <strong>R-DF27</strong>, <strong>I2 (I-M223 &amp; I-P37)</strong>, <strong>R-U152</strong>, <strong>R1a (R-M420)</strong>, <strong>J</strong>, <strong>E</strong>, <strong>G</strong>, and <strong>R-S1194</strong>. Raw "all Ireland" shares appear lower only because unrefined <code>R-M269</code>/<code>R-L151</code>/<code>R-P312</code> kits sit unplaced above L21.
         </div>
@@ -124,7 +138,7 @@
               <h2>Whole-Island Y-DNA Composition</h2>
               <p class="muted" id="comp-subtitle">All Ireland-EKA SNP-tested men decomposed into R-L21, confirmed Non-L21 R1b, Non-R1b, and unrefined basal R1b.</p>
             </div>
-            <div class="segmented" id="comp-mode-toggle">
+            <div class="seg-control" role="group" id="comp-mode-toggle">
               <button type="button" class="seg-btn active" data-mode="all">All Ireland-EKA</button>
               <button type="button" class="seg-btn" data-mode="resolved">Resolved Only</button>
               <button type="button" class="seg-btn" data-mode="enrichment">IE vs. Global</button>
@@ -137,28 +151,27 @@
         <div class="ie-two-col">
           <div class="card">
             <h3>Major R-L21 Gaelic &amp; Insular Dynasties</h3>
-            <p class="muted">Click any clade to open its full routing card in Tab 2.</p>
-            <div class="table-wrap"><table class="data-table" id="l21-table"></table></div>
+            <p class="muted">Click any clade to open its full routing card in the Router tab.</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="R-L21 branches"><table class="data-table" id="l21-table"></table></div>
           </div>
           <div class="card">
             <h3>Major Non-L21 Lineages in Ireland</h3>
             <p class="muted">Non-L21 R1b + Non-R1b haplogroups ranked by Ireland-EKA tester count.</p>
-            <div class="table-wrap"><table class="data-table" id="non-l21-table"></table></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Non-L21 lineages"><table class="data-table" id="non-l21-table"></table></div>
           </div>
         </div>
       </section>
 
       <!-- TAB 2: Subclade & Project Router -->
-      <section class="tab-panel" id="panel-router" role="tabpanel" hidden>
+      <section class="tab-panel" id="panel-router" role="tabpanel" aria-labelledby="tab-router" tabindex="0" hidden>
         <div class="card">
           <div class="card-head-row">
             <div>
               <h2>Subclade &amp; Project Router (&ldquo;Where Do I Belong?&rdquo;)</h2>
-              <p class="muted">Enter any SNP or pick a showcase clade below to see its lineage path, TMRCA vs. parent-clade bottleneck warning, country breakdown, and exact FTDNA group projects to join.</p>
+              <p class="muted">Pick a branch below, or use the search at the top of the page, to see its lineage path, TMRCA vs. parent-clade bottleneck warning, country breakdown, and exact FTDNA group projects to join.</p>
             </div>
           </div>
           <div class="ie-router-controls">
-            <input type="search" id="router-search-input" class="text-input" placeholder="Search SNP (e.g. R-FT60493, R-Z3006, R-L226, R-U106, I-M223, R-S11899)..." />
             <div class="ie-pills" id="router-showcase-pills"></div>
           </div>
           <div id="router-result"></div>
@@ -184,19 +197,19 @@
       </section>
 
       <!-- TAB 3: 12-Nation Enrichment Heatmap -->
-      <section class="tab-panel" id="panel-heatmap" role="tabpanel" hidden>
+      <section class="tab-panel" id="panel-heatmap" role="tabpanel" aria-labelledby="tab-heatmap" tabindex="0" hidden>
         <div class="card">
           <div class="card-head-row">
             <div>
               <h2>12-Nation Normalized Prevalence &amp; Enrichment Matrix</h2>
               <p class="muted">Compare Ireland side-by-side with Britain, Scandinavia, and Continental Europe using FTDNA Discover&rsquo;s per-country tester denominators.</p>
             </div>
-            <div class="segmented" id="heatmap-mode-toggle">
+            <div class="seg-control" role="group" id="heatmap-mode-toggle">
               <button type="button" class="seg-btn active" data-mode="prevalence">% of Country&rsquo;s Testers</button>
               <button type="button" class="seg-btn" data-mode="ratio">Ratio vs. Ireland</button>
             </div>
           </div>
-          <div id="heatmap-chart" class="chart-box ie-scroll-x"></div>
+          <div id="heatmap-chart" class="chart-box scroll-x" tabindex="0" role="region" aria-label="12-nation matrix"></div>
           <p class="muted" style="margin-top:0.65rem;font-size:0.82rem;">
             Notice how <strong>R-M222</strong>, <strong>R-L226</strong>, <strong>R-CTS4466</strong>, and <strong>R-DF21</strong> peak sharply in Ireland/Scotland; <strong>I-M253</strong>, <strong>R-M420</strong>, and <strong>R-U106</strong> peak around the North Sea/Scandinavia; and <strong>R-U152</strong>, <strong>R-DF27</strong>, <strong>R-S1194</strong>, <strong>J-M172</strong>, <strong>E-V13</strong>, and <strong>G-M201</strong> peak on the Continent.
           </p>
@@ -204,7 +217,7 @@
       </section>
 
       <!-- TAB 4: Ancient DNA Map -->
-      <section class="tab-panel" id="panel-ancient" role="tabpanel" hidden>
+      <section class="tab-panel" id="panel-ancient" role="tabpanel" aria-labelledby="tab-ancient" tabindex="0" hidden>
         <div class="card">
           <div class="card-head-row">
             <div>
@@ -226,19 +239,19 @@
             <h3>Searchable Burial Catalog</h3>
             <input type="search" id="anc-search-input" class="text-input" style="max-width:300px;" placeholder="Filter site, country, culture, or SNP..." />
           </div>
-          <div class="table-wrap"><table class="data-table" id="anc-table"></table></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Ancient burials"><table class="data-table" id="anc-table"></table></div>
         </div>
       </section>
 
       <!-- TAB 5: Waves & Starbursts -->
-      <section class="tab-panel" id="panel-waves" role="tabpanel" hidden>
+      <section class="tab-panel" id="panel-waves" role="tabpanel" aria-labelledby="tab-waves" tabindex="0" hidden>
         <div class="card">
           <div class="card-head-row">
             <div>
               <h2>Diversification Waves (3000 BCE &rarr; 1500 CE)</h2>
               <p class="muted">Lineage-Through-Time branching curve for clades with &ge;5 Ireland-EKA testers — contrasting <strong>R-L21</strong>, <strong>Non-L21 R1b</strong>, and <strong>Non-R1b</strong> pulses.</p>
             </div>
-            <div class="segmented" id="ltt-smooth-toggle">
+            <div class="seg-control" role="group" id="ltt-smooth-toggle">
               <button type="button" class="seg-btn active" data-smooth="ci">68% CI Smoothed</button>
               <button type="button" class="seg-btn" data-smooth="light">Light 100-yr</button>
               <button type="button" class="seg-btn" data-smooth="raw">Raw Counts</button>
@@ -251,18 +264,19 @@
           <div class="card">
             <h3>Top Irish Starbursts (Polytomies)</h3>
             <p class="muted">Ancestral founders generating 4+ surviving major branches in the same era.</p>
-            <div class="table-wrap"><table class="data-table" id="starburst-table"></table></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Irish starbursts"><table class="data-table" id="starburst-table"></table></div>
           </div>
           <div class="card">
             <h3>Longest Sleeper Bottlenecks</h3>
             <p class="muted">Clades with 600+ years between Formation and TMRCA.</p>
-            <div class="table-wrap"><table class="data-table" id="bottleneck-table"></table></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Longest bottlenecks"><table class="data-table" id="bottleneck-table"></table></div>
           </div>
         </div>
       </section>
     </main>
 
     <footer class="site-footer container">
+      <p><a href="./clade/">Browse Irish branches A to Z</a> &middot; <a href="https://davrock.github.io/ydna-world-atlas/">World atlas</a> &middot; <a href="https://davrock.github.io/r1b-macro-atlas/">R1b atlas</a> &middot; <a href="https://davrock.github.io/r-s1194-atlas/">R-S1194 atlas</a></p>
       <p>
         <strong>Privacy &amp; EU GDPR Notice:</strong> This atlas contains <strong>zero living-person PII</strong> — only public aggregate clade statistics and published academic ancient DNA records. Zero kit IDs, zero surnames, zero emails, and zero scraping of Ireland yDNA project member tables.
       </p>
@@ -271,7 +285,7 @@
       </p>
     </footer>
 
-    <div id="atlas-tooltip" class="tooltip" hidden></div>
+    <div id="atlas-tooltip" role="status" class="tooltip" hidden></div>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

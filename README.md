@@ -19,6 +19,23 @@ python3 scripts/verify_atlas_data.py
 npm run build
 ```
 
+## The four atlases
+
+They share one search box, clade card and link format, so a branch carries over when you switch.
+
+- **World:** https://davrock.github.io/ydna-world-atlas/
+- **R1b:** https://davrock.github.io/r1b-macro-atlas/
+- **Ireland:** https://davrock.github.io/ireland-ydna-atlas/
+- **R-S1194:** https://davrock.github.io/r-s1194-atlas/
+
+Link to any branch with `?clade=R-M222`, or to a tab with `?tab=ancient&clade=R-U106`.
+
+## Shared code
+
+`src/suite.css`, `src/utils/{suite,atlasTools,editorialAtlas,lineage}.ts`, `scripts/split_data.ts` and `tests/lineage.test.ts` are the same in all four repos. Edit them in `ydna-world-atlas`, then run `scripts/sync_suite.sh` there (`--check` reports differences). Run the unit tests with `npm test`.
+
+`npm run build` also writes a plain page for each branch with 25 or more Irish-line testers (`dist/clade/`), an A to Z index and a sitemap.
+
 ## Privacy, Attribution & Non-Affiliation
 
 - **Zero member PII (EU GDPR-clean):** `public/data/ireland-ydna-atlas.json` contains **only** aggregate clade counts and published ancient DNA records — zero kit IDs, zero surnames, zero emails, and zero scraping of Ireland yDNA project tables. Verified automatically by `scripts/verify_atlas_data.py`.

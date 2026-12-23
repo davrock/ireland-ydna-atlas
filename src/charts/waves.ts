@@ -17,9 +17,10 @@ export function renderWaves(
   const centuries = data.ltt.centuries;
   const keys = ['R-L21', 'Non-L21 R1b', 'Non-R1b'].filter((k) => data.ltt.series[k]);
 
-  const width = Math.max(660, container.clientWidth || 880);
+  const width = Math.max(280, container.clientWidth || 880);
   const height = 380;
-  const margin = { top: 34, right: 24, bottom: 44, left: 52 };
+  const narrow = width < 560;
+  const margin = { top: narrow ? 74 : 34, right: 24, bottom: 44, left: narrow ? 34 : 52 };
 
   const allVals = keys.flatMap((k) => data.ltt.series[k][smooth]);
   const maxY = (d3.max(allVals) || 1) * 1.15;
@@ -32,7 +33,7 @@ export function renderWaves(
   svg
     .append('g')
     .attr('transform', `translate(0,${height - margin.bottom})`)
-    .call(d3.axisBottom(x).ticks(9).tickFormat((v) => fmtYear(Number(v))))
+    .call(d3.axisBottom(x).ticks(narrow ? 4 : 9).tickFormat((v) => fmtYear(Number(v))))
     .selectAll('text')
     .style('fill', 'var(--ink-muted)');
 
@@ -60,16 +61,18 @@ export function renderWaves(
       .attr('stroke-width', 2.6)
       .attr('d', line);
 
-    svg
-      .selectAll(`circle.pt-${k.replace(/[^a-z0-9]/gi, '')}`)
+    const circles = svg
+      .selectAll<SVGCircleElement, number>(`circle.pt-${k.replace(/[^a-z0-9]/gi, '')}`)
       .data(vals)
       .join('circle')
       .attr('cx', (_v, i) => x(centuries[i]))
       .attr('cy', (v) => y(v))
       .attr('r', 3.2)
-      .attr('fill', s.color)
-      .on('mousemove', (evt, v) => {
-        const idx = vals.indexOf(v);
+      .attr('fill', s.color);
+    circles
+      .on('mousemove', function (evt, v) {
+        // By position, not value: several centuries can share the same count.
+        const idx = circles.nodes().indexOf(this as SVGCircleElement);
         showTip(evt, `<strong>${s.label}</strong><br/>Century: <b>${fmtYear(centuries[idx] ?? 0)}</b><br/>Branch splits: <b>${v}</b><br/>Total clades: ${s.clade_count}`);
       })
       .on('mouseleave', hideTip);
@@ -78,11 +81,13 @@ export function renderWaves(
   // Legend
   const leg = svg.append('g').attr('transform', `translate(${margin.left}, 14)`);
   let lx = 0;
+  let ly = 0;
   for (const k of keys) {
     const s = data.ltt.series[k];
-    leg.append('rect').attr('x', lx).attr('y', -9).attr('width', 14).attr('height', 4).attr('rx', 2).attr('fill', s.color);
+    leg.append('rect').attr('x', lx).attr('y', ly - 9).attr('width', 14).attr('height', 4).attr('rx', 2).attr('fill', s.color);
     const labelText = `${k} (${s.clade_count} clades)`;
-    leg.append('text').attr('x', lx + 19).attr('y', -3).style('font-size', '11px').style('font-weight', '600').style('fill', 'var(--ink)').text(labelText);
-    lx += labelText.length * 6.5 + 36;
+    leg.append('text').attr('x', lx + 19).attr('y', ly - 3).style('font-size', '11px').style('font-weight', '600').style('fill', 'var(--ink)').text(labelText);
+    if (narrow) ly += 18;
+    else lx += labelText.length * 6.5 + 36;
   }
 }

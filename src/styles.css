@@ -3094,7 +3094,7 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
 }
 .ie-two-col {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   gap: 1.15rem;
   margin-top: 1.15rem;
 }
@@ -3241,17 +3241,17 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   text-decoration: underline;
   font-size: inherit;
 }
-body.theme-dusk .ie-callout,
-body.theme-dusk .ie-proj-card,
-body.theme-dusk .ie-router-card {
-  background: #1e293b;
-  border-color: #334155;
+html[data-theme="dusk"] .ie-callout,
+html[data-theme="dusk"] .ie-proj-card,
+html[data-theme="dusk"] .ie-router-card {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
 }
-body.theme-dusk .clade-link-btn,
-body.theme-dusk .ie-proj-card .pname { color: #6ee7b7; }
-body.theme-dusk .ie-pill { background: #1e293b; border-color: #475569; color: #cbd5e1; }
-body.theme-dusk .ie-pill.active,
-body.theme-dusk .ie-pill:hover { background: #059669; border-color: #059669; color: #fff; }
+html[data-theme="dusk"] .clade-link-btn,
+html[data-theme="dusk"] .ie-proj-card .pname { color: #6ee7b7; }
+html[data-theme="dusk"] .ie-pill { background: var(--surface-alt); border-color: var(--border-strong); color: var(--ink); }
+html[data-theme="dusk"] .ie-pill.active,
+html[data-theme="dusk"] .ie-pill:hover { background: #047857; border-color: #047857; color: #fff; }
 .ie-footer-clean, .site-footer {
   border-top: 1px solid var(--border);
   padding-block: 1.25rem 2rem;
@@ -3271,3 +3271,11 @@ body.theme-dusk .ie-pill:hover { background: #059669; border-color: #059669; col
   max-width: 300px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
+.ie-two-col > * { min-width: 0; }
+.tab-panel > .card + .card, .tab-panel > details.card, .tab-panel > details.card + .card { margin-top: 1.15rem; }
+.ie-stack-seg.dark-text { color: #1f2933; }
+.site-footer.container { padding-inline: 1.25rem; }
+.ie-bar-track { background: var(--border); height: 8px; border-radius: 4px; overflow: hidden; }
+.ie-burials { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.86rem; }
+@media (max-width: 720px) { .ie-main { padding-block: 1rem 2rem; } .ie-router-card { padding: 0.8rem; } }
+.clade-link-btn { white-space: nowrap; }
