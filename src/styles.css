@@ -3045,25 +3045,14 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   fill: #b4b0a8 !important;
 }
 
-/* === Ireland Y-DNA Atlas Extensions === */
-.ie-main { padding-block: 1.5rem 2.5rem; }
-.ie-callout {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid #047857;
-  border-radius: var(--radius);
-  padding: 0.9rem 1.1rem;
-  margin-bottom: 1.15rem;
-  font-size: 0.92rem;
-  color: var(--ink);
-}
-.ie-stacked-wrap { margin-bottom: 1rem; }
+/* === Ireland Y-DNA Atlas Extensions (Suite-aligned Warm Paper + Soft Dusk tokens) === */
+.ie-stacked-wrap { margin-bottom: 1.15rem; }
 .ie-stack-bar {
   display: flex;
-  height: 36px;
+  height: 34px;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
 }
 .ie-stack-seg {
   display: flex;
@@ -3076,6 +3065,7 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   overflow: hidden;
   padding-inline: 0.35rem;
 }
+.ie-stack-seg.dark-text { color: #0f172a; }
 .ie-stack-legend {
   display: flex;
   flex-wrap: wrap;
@@ -3098,6 +3088,7 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   gap: 1.15rem;
   margin-top: 1.15rem;
 }
+.ie-two-col > * { min-width: 0; }
 .ie-router-controls {
   display: flex;
   flex-direction: column;
@@ -3110,19 +3101,24 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   gap: 0.4rem;
 }
 .ie-pill {
-  padding: 0.3rem 0.68rem;
+  padding: 0.28rem 0.68rem;
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 600;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink-muted);
   cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
-.ie-pill.active, .ie-pill:hover {
-  background: #064e3b;
-  border-color: #064e3b;
-  color: #fff;
+.ie-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+.ie-pill.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
 }
 .ie-router-card {
   background: var(--surface-alt);
@@ -3162,11 +3158,12 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   border-radius: 5px;
   background: var(--surface);
   border: 1px solid var(--border);
+  color: var(--ink);
 }
 .ie-chain span.step.current {
-  background: #064e3b;
+  background: var(--accent);
   color: #fff;
-  border-color: #064e3b;
+  border-color: var(--accent);
   font-weight: 700;
 }
 .ie-warn-box {
@@ -3195,13 +3192,13 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   transition: border-color 0.15s ease, transform 0.12s ease;
 }
 .ie-proj-card:hover {
-  border-color: #047857;
+  border-color: var(--accent);
   transform: translateY(-1px);
 }
 .ie-proj-card .pname {
   font-weight: 700;
   font-size: 0.88rem;
-  color: #047857;
+  color: var(--accent);
 }
 .ie-proj-card .pscope {
   font-size: 0.7rem;
@@ -3215,67 +3212,84 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   color: var(--ink-muted);
   margin-top: 0.3rem;
 }
-.ie-cheat-sheet summary { cursor: pointer; font-size: 0.95rem; }
-.ie-cheat-body { margin-top: 0.75rem; font-size: 0.88rem; color: var(--ink-muted); }
-.ie-cheat-body ol { margin: 0.4rem 0 0; padding-left: 1.35rem; }
-.ie-cheat-body li { margin-bottom: 0.3rem; }
-.ie-scroll-x { overflow-x: auto; }
-.ie-slider-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.25rem;
-  margin: 0.75rem 0 0.9rem;
-  font-size: 0.86rem;
-}
-.ie-slider-row input[type="range"] { flex: 1; min-width: 180px; }
-.ie-check { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
 .clade-link-btn {
   background: none;
   border: none;
-  color: #047857;
+  color: var(--accent);
   font-weight: 700;
   font-family: var(--font-mono);
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
   font-size: inherit;
+  white-space: nowrap;
 }
-html[data-theme="dusk"] .ie-callout,
-html[data-theme="dusk"] .ie-proj-card,
-html[data-theme="dusk"] .ie-router-card {
+.ie-bar-track {
+  background: var(--border);
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ie-burials {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.86rem;
+}
+.ie-heatmap-ie-col {
+  box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent);
+}
+.ie-map-ocean {
+  fill: #e8f1f8;
+}
+.ie-map-land {
+  fill: #f8fafc;
+  stroke: #94a3b8;
+  stroke-width: 0.6;
+}
+.ie-map-land.is-ireland {
+  fill: #e6f4ee;
+  stroke: #0f766e;
+  stroke-width: 1;
+}
+html[data-theme="dusk"] .ie-map-ocean {
+  fill: #131c29;
+}
+html[data-theme="dusk"] .ie-map-land {
+  fill: #242934;
+  stroke: #3f4756;
+}
+html[data-theme="dusk"] .ie-map-land.is-ireland {
+  fill: #1f332c;
+  stroke: #4da383;
+}
+html[data-theme="dusk"] .ie-stack-seg.dark-text {
+  color: #16181d;
+}
+.heatmap-table th.is-ireland-col {
+  color: var(--accent);
+  font-weight: 800;
+}
+.ie-anc-row {
+  cursor: pointer;
+}
+.ie-anc-row:hover td {
   background: var(--surface-alt);
-  border-color: var(--border-strong);
 }
-html[data-theme="dusk"] .clade-link-btn,
-html[data-theme="dusk"] .ie-proj-card .pname { color: #6ee7b7; }
-html[data-theme="dusk"] .ie-pill { background: var(--surface-alt); border-color: var(--border-strong); color: var(--ink); }
-html[data-theme="dusk"] .ie-pill.active,
-html[data-theme="dusk"] .ie-pill:hover { background: #047857; border-color: #047857; color: #fff; }
-.ie-footer-clean, .site-footer {
+.ie-anc-row.selected td {
+  background: var(--accent-soft);
+}
+.ie-cite-block {
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--border);
-  padding-block: 1.25rem 2rem;
-  font-size: 0.8rem;
-  color: var(--ink-faint);
+  font-size: 0.79rem;
+  color: var(--ink-muted);
+  line-height: 1.48;
 }
-.tooltip {
-  position: fixed;
-  z-index: 9999;
-  pointer-events: none;
-  background: #0f172a;
-  color: #f8fafc;
-  padding: 0.5rem 0.7rem;
-  border-radius: 7px;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  max-width: 300px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+.ie-cite-block a {
+  color: var(--accent);
 }
-.ie-two-col > * { min-width: 0; }
-.tab-panel > .card + .card, .tab-panel > details.card, .tab-panel > details.card + .card { margin-top: 1.15rem; }
-.ie-stack-seg.dark-text { color: #1f2933; }
-.site-footer.container { padding-inline: 1.25rem; }
-.ie-bar-track { background: var(--border); height: 8px; border-radius: 4px; overflow: hidden; }
-.ie-burials { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.86rem; }
-@media (max-width: 720px) { .ie-main { padding-block: 1rem 2rem; } .ie-router-card { padding: 0.8rem; } }
-.clade-link-btn { white-space: nowrap; }
+@media (max-width: 720px) {
+  .ie-router-card { padding: 0.85rem; }
+  .header-actions { flex-wrap: wrap !important; }
+}

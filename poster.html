@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ireland Y-DNA Landscape &amp; Subclade Router — 1-Page Infographic Poster</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Cpath d='M10 8h12v3.5h-4v9h4V24H10v-3.5h4v-9h-4V8z' fill='%236ee7b7'/%3E%3C/svg%3E" />
+    <style>
+      @page { size: 1600px 1120px; margin: 0; }
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; background: #e2e8f0; color: #0f172a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .poster-canvas { width: 1600px; height: 1120px; margin: 0 auto; background: #faf9f6; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+      .poster-header { background: #0f172a; color: #f8fafc; padding: 16px 26px 14px; display: flex; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 4px solid #15803d; }
+      .eyebrow { margin: 0 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6ee7b7; }
+      .poster-header h1 { margin: 0; font-family: Georgia, serif; font-size: 26px; line-height: 1.15; }
+      .poster-sub { margin: 4px 0 0; font-size: 12px; color: #cbd5e1; }
+      .kpi-row { display: flex; gap: 9px; flex-shrink: 0; }
+      .kpi-box { background: rgba(255,255,255,0.08); border: 1px solid rgba(148,163,184,0.3); border-radius: 7px; padding: 6px 11px; min-width: 122px; }
+      .kpi-box.accent { background: rgba(21,128,61,0.36); border-color: rgba(110,231,183,0.55); }
+      .kpi-k { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 700; }
+      .kpi-v { display: block; font-size: 18px; font-weight: 800; color: #fff; line-height: 1.2; font-variant-numeric: tabular-nums; }
+      .kpi-s { display: block; font-size: 9.5px; color: #cbd5e1; }
+
+      .poster-grid { display: grid; grid-template-columns: 1.02fr 0.98fr; grid-template-rows: 1.02fr 0.98fr; gap: 13px; padding: 13px 18px; min-height: 0; }
+      .panel { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px 9px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+      .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+      .panel-title { margin: 0; font-family: Georgia, serif; font-size: 14.5px; font-weight: 700; color: #0f172a; }
+      .panel-tag { font-size: 10px; font-weight: 700; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px 8px; }
+      .panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+      .panel-note { margin: 4px 0 0; font-size: 10px; color: #475569; line-height: 1.35; }
+      .legend-inline { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; margin-bottom: 4px; color: #334155; }
+      .ldot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; vertical-align: middle; }
+
+      .stack-bar { display: flex; height: 22px; border-radius: 5px; overflow: hidden; border: 1px solid #cbd5e1; margin-bottom: 6px; }
+      .stack-seg { display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 700; color: #fff; }
+      .stack-seg.dark { color: #0f172a; }
+
+      .hm-table { width: 100%; border-collapse: collapse; font-size: 9.2px; font-variant-numeric: tabular-nums; }
+      .hm-table th, .hm-table td { padding: 2.5px 3px; border: 1px solid #e2e8f0; text-align: center; }
+      .hm-table th:first-child, .hm-table td:first-child { text-align: left; padding-left: 5px; font-weight: 700; background: #f8fafc; color: #0f172a; white-space: nowrap; }
+      .hm-table thead th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+      .hm-table th.ie, .hm-table td.ie { box-shadow: inset 1.5px 0 0 #15803d, inset -1.5px 0 0 #15803d; }
+
+      .poster-footer { background: #0f172a; color: #cbd5e1; padding: 8px 24px; font-size: 9.8px; display: flex; justify-content: space-between; align-items: center; gap: 16px; white-space: nowrap; }
+      .poster-footer strong { color: #ffffff; }
+    </style>
+  </head>
+  <body>
+    <div class="poster-canvas">
+      <header class="poster-header">
+        <div>
+          <p class="eyebrow">Y-DNA Atlas Suite &bull; Ireland Regional Companion &bull; 100% Aggregate &amp; GDPR-Clean</p>
+          <h1>Ireland Y-DNA Landscape &amp; Subclade Router</h1>
+          <p class="poster-sub">R-L21 &amp; Non-L21 lineages across <span id="p-tot-sub">22,459</span> Ireland-EKA SNP-tested men (FTDNA Discover <span id="p-ver">v2026.11.29</span>)</p>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-box"><span class="kpi-k">Ireland-EKA</span><span class="kpi-v" id="p-kpi-tot">—</span><span class="kpi-s">Public Discover total</span></div>
+          <div class="kpi-box accent"><span class="kpi-k">Resolved Non-L21</span><span class="kpi-v" id="p-kpi-nonl21">—</span><span class="kpi-s">Over 1 in 3 men</span></div>
+          <div class="kpi-box"><span class="kpi-k">Router Clades</span><span class="kpi-v" id="p-kpi-clades">—</span><span class="kpi-s">Mapped to projects</span></div>
+          <div class="kpi-box"><span class="kpi-k">Ancient DNA</span><span class="kpi-v" id="p-kpi-anc">—</span><span class="kpi-s" id="p-kpi-anc-sub">Ireland + Atlantic</span></div>
+        </div>
+      </header>
+
+      <main class="poster-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">A. Whole-Island Composition &amp; Top Non-L21 Irish Lineages</h2>
+            <span class="panel-tag">All Ireland-EKA &amp; Resolved Shares</span>
+          </div>
+          <div class="panel-body">
+            <div id="p-comp-stack"></div>
+            <div id="p-comp-bars" style="flex:1;min-height:0;"></div>
+            <p class="panel-note">
+              Excluding unrefined basal R1b kits (<code>M269/L151/P312</code>), <strong>37.2%</strong> of resolved Irish lineages fall outside R-L21 — spanning R-U106, I1, R-DF27, I2, R-U152, R1a, J, E, G &amp; R-S1194.
+            </p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">B. Ireland &amp; North Atlantic Ancient DNA (4500 BCE &rarr; 1600 CE)</h2>
+            <span class="panel-tag">Published Studies &amp; Harvard AADR v66.p1</span>
+          </div>
+          <div class="panel-body">
+            <div class="legend-inline">
+              <span><span class="ldot" style="background:#15803d"></span>R-L21</span>
+              <span><span class="ldot" style="background:#2563eb"></span>Non-L21 R1b</span>
+              <span><span class="ldot" style="background:#d97706"></span>Non-R1b (I/J/E/G/R1a)</span>
+            </div>
+            <div id="p-map" style="flex:1;min-height:0;"></div>
+            <p class="panel-note">
+              Ireland&rsquo;s 45 published ancient genomes (plus 650 neighboring North Atlantic burials) trace the shift from Mesolithic/Neolithic <code>I2/G</code> to Bell Beaker <code>R-L21</code>, Viking <code>I1/R1a</code>, and Norman arrivals.
+            </p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">C. 12-Nation Normalized Prevalence Matrix (% of Country&rsquo;s Testers)</h2>
+            <span class="panel-tag">Testing-Bias Corrected</span>
+          </div>
+          <div class="panel-body">
+            <div id="p-heatmap" style="flex:1;overflow:hidden;"></div>
+            <p class="panel-note">
+              Dividing each count by total FTDNA testers in that country highlights Gaelic peaks (<code>R-M222</code>, <code>R-L226</code>, <code>R-CTS4466</code>, <code>R-DF21</code>) versus North Sea (<code>I-M253</code>, <code>R-U106</code>) and Continental lineages (<code>R-U152</code>, <code>R-DF27</code>, <code>E-V13</code>).
+            </p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">D. Irish Diversification Waves (3000 BCE &rarr; 1500 CE)</h2>
+            <span class="panel-tag">100% Stacked Share &middot; 68% CI Smoothed</span>
+          </div>
+          <div class="panel-body">
+            <div id="p-waves" style="flex:1;min-height:0;"></div>
+            <p class="panel-note">
+              Clades with &ge;5 Ireland-EKA testers contrasted across R-L21 (green), Non-L21 R1b (blue), and Non-R1b (amber) with Late Bronze Age, 536 CE LALIA &amp; Black Death horizons marked.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="poster-footer">
+        <div>
+          <strong>Ireland:</strong> davrock.github.io/ireland-ydna-atlas &nbsp;&bull;&nbsp;
+          <strong>World:</strong> davrock.github.io/ydna-world-atlas &nbsp;&bull;&nbsp;
+          <strong>R1b:</strong> davrock.github.io/r1b-macro-atlas &nbsp;&bull;&nbsp;
+          <strong>R-S1194:</strong> davrock.github.io/r-s1194-atlas
+        </div>
+        <div>Independent non-commercial visualization (not affiliated with FTDNA) &middot; <span id="p-ftr-date">—</span> &middot; Zero PII</div>
+      </footer>
+    </div>
+    <script type="module" src="./src/poster.ts"></script>
+  </body>
+</html>

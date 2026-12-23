@@ -1,33 +1,28 @@
 import * as d3 from 'd3';
 import type { IrelandAtlasData } from '../types';
-import { hideTip, showTip } from './composition';
+import { escapeHtml, hideTip, showTip, type TipFn } from './composition';
 
 export function renderHeatmap(
   data: IrelandAtlasData,
   mode: 'prevalence' | 'ratio',
-  onSelectClade: (clade: string) => void
+  onSelectClade: (clade: string) => void,
+  tipShow: TipFn = showTip,
+  tipHide: () => void = hideTip,
 ): void {
   const container = document.getElementById('heatmap-chart');
+  const badgeEl = document.getElementById('heatmap-mode-badge');
   if (!container) return;
-  container.innerHTML = '';
+
+  if (badgeEl) {
+    badgeEl.textContent =
+      mode === 'prevalence'
+        ? 'Each row shaded to its own peak · Click any clade to route'
+        : 'Blue = higher than Ireland · Red = lower than Ireland · Click to route';
+  }
 
   const countries = data.heatmap.countries;
   const clades = data.heatmap.clades;
   const cellMap = new Map(data.heatmap.cells.map((c) => [`${c.clade}__${c.country}`, c]));
-
-  const cellW = 70;
-  const cellH = 29;
-  const margin = { top: 88, right: 20, bottom: 20, left: 105 };
-  const width = margin.left + countries.length * cellW + margin.right;
-  const height = margin.top + clades.length * cellH + margin.bottom;
-
-  const svg = d3
-    .select(container)
-    .append('svg')
-    .attr('viewBox', `0 0 ${width} ${height}`)
-    .style('min-width', `${Math.min(width, 940)}px`)
-    .style('width', '100%')
-    .style('height', 'auto');
 
   const rowMax = new Map<string, number>();
   for (const cl of clades) {
@@ -35,88 +30,80 @@ export function renderHeatmap(
     rowMax.set(cl, d3.max(vals) || 1);
   }
 
-  const ratioScale = d3.scaleDiverging<string>(d3.interpolateRdBu).domain([3, 1, 0]);
+  // Translucent RGBA tinting keeps var(--ink) 100% legible in both Warm Paper & Soft Dusk themes.
+  const headCells = countries
+    .map(
+      (ctry) =>
+        `<th class="${ctry === 'Ireland' ? 'is-ireland-col' : ''}">${escapeHtml(ctry)}</th>`
+    )
+    .join('');
 
-  svg
-    .selectAll('text.col-lbl')
-    .data(countries)
-    .join('text')
-    .attr('class', 'col-lbl')
-    .attr('transform', (_d, i) => `translate(${margin.left + i * cellW + cellW / 2}, ${margin.top - 10}) rotate(-38)`)
-    .style('font-size', '11px')
-    .style('font-weight', (d) => (d === 'Ireland' ? '800' : '600'))
-    .style('fill', (d) => (d === 'Ireland' ? '#047857' : 'var(--ink)'))
-    .text((d) => d);
+  const bodyRows = clades
+    .map((cl) => {
+      const maxP = rowMax.get(cl) || 1;
+      const tds = countries
+        .map((ctry) => {
+          const cell = cellMap.get(`${cl}__${ctry}`);
+          if (!cell) return '<td>—</td>';
 
-  for (let r = 0; r < clades.length; r++) {
-    const cl = clades[r];
-    svg
-      .append('text')
-      .attr('x', margin.left - 8)
-      .attr('y', margin.top + r * cellH + cellH / 2 + 4)
-      .attr('text-anchor', 'end')
-      .style('font-size', '11px')
-      .style('font-weight', '700')
-      .style('font-family', 'var(--font-mono)')
-      .style('fill', 'var(--ink)')
-      .style('cursor', 'pointer')
-      .text(cl)
-      .on('click', () => onSelectClade(cl));
+          let bg = 'transparent';
+          let fw = 500;
+          let label = '—';
 
-    const maxP = rowMax.get(cl) || 1;
-    for (let c = 0; c < countries.length; c++) {
-      const ctry = countries[c];
-      const cell = cellMap.get(`${cl}__${ctry}`);
-      if (!cell) continue;
-      let fill = '#f1f5f9';
-      let txtColor = '#0f172a';
-      let label = '—';
+          if (mode === 'prevalence') {
+            const ratio = Math.min(1, cell.prevalence_pct / maxP);
+            const alpha = ratio > 0 ? 0.06 + ratio * 0.36 : 0;
+            bg = ratio > 0 ? `rgba(21, 128, 61, ${alpha.toFixed(3)})` : 'transparent';
+            fw = ratio > 0.45 ? 700 : 500;
+            label = cell.prevalence_pct >= 1 ? `${cell.prevalence_pct.toFixed(1)}%` : `${cell.prevalence_pct.toFixed(2)}%`;
+          } else {
+            const r = cell.ratio_vs_ie ?? 0;
+            if (ctry === 'Ireland') {
+              bg = 'rgba(148, 163, 184, 0.16)';
+              fw = 700;
+              label = '1.0×';
+            } else if (r >= 1) {
+              const t = Math.min(1, (r - 1) / 2);
+              bg = `rgba(37, 99, 235, ${(0.08 + t * 0.34).toFixed(3)})`;
+              fw = r >= 1.5 ? 700 : 500;
+              label = `${r.toFixed(2)}×`;
+            } else {
+              const t = Math.min(1, 1 - r);
+              bg = `rgba(220, 38, 38, ${(0.06 + t * 0.30).toFixed(3)})`;
+              fw = r <= 0.45 ? 700 : 500;
+              label = `${r.toFixed(2)}×`;
+            }
+          }
 
-      if (mode === 'prevalence') {
-        const t = Math.min(1, cell.prevalence_pct / maxP);
-        fill = d3.interpolateYlGnBu(0.06 + t * 0.88);
-        txtColor = t > 0.56 ? '#f8fafc' : '#0f172a';
-        label = cell.prevalence_pct >= 1 ? `${cell.prevalence_pct.toFixed(1)}%` : `${cell.prevalence_pct.toFixed(2)}%`;
-      } else {
-        const ratio = cell.ratio_vs_ie ?? 0;
-        const clamped = Math.max(0, Math.min(3, ratio));
-        fill = ctry === 'Ireland' ? '#e2e8f0' : ratioScale(clamped);
-        txtColor = ctry !== 'Ireland' && (clamped > 2.2 || clamped < 0.25) ? '#f8fafc' : '#0f172a';
-        label = ctry === 'Ireland' ? '1.0x' : `${ratio.toFixed(2)}x`;
-      }
-
-      const gx = margin.left + c * cellW;
-      const gy = margin.top + r * cellH;
-      svg
-        .append('rect')
-        .attr('x', gx + 1)
-        .attr('y', gy + 1)
-        .attr('width', cellW - 2)
-        .attr('height', cellH - 2)
-        .attr('rx', 3)
-        .attr('fill', fill)
-        .attr('stroke', ctry === 'Ireland' ? '#047857' : 'none')
-        .attr('stroke-width', ctry === 'Ireland' ? 1.5 : 0)
-        .style('cursor', 'pointer')
-        .on('mousemove', (evt) => {
-          showTip(
-            evt,
-            `<strong>${cl} &middot; ${ctry}</strong><br/>Testers: <b>${cell.count.toLocaleString()}</b> / ${(cell.denominator ?? 0).toLocaleString()}<br/>Prevalence: <b>${cell.prevalence_pct.toFixed(3)}%</b><br/>95% CI: ${cell.ci95_low ?? '—'}% – ${cell.ci95_high ?? '—'}%<br/>Ratio vs. Ireland: <b>${cell.ratio_vs_ie ?? '—'}x</b>`
-          );
+          const ieCls = ctry === 'Ireland' ? ' class="ie-heatmap-ie-col"' : '';
+          return `<td${ieCls} data-clade="${escapeHtml(cl)}" data-country="${escapeHtml(ctry)}" style="background:${bg};color:var(--ink);font-weight:${fw};cursor:pointer;">${label}</td>`;
         })
-        .on('mouseleave', hideTip)
-        .on('click', () => onSelectClade(cl));
+        .join('');
 
-      svg
-        .append('text')
-        .attr('x', gx + cellW / 2)
-        .attr('y', gy + cellH / 2 + 3.5)
-        .attr('text-anchor', 'middle')
-        .style('font-size', '9.5px')
-        .style('font-weight', '600')
-        .style('pointer-events', 'none')
-        .style('fill', txtColor)
-        .text(label);
-    }
-  }
+      return `<tr><th data-clade="${escapeHtml(cl)}" style="cursor:pointer;font-family:var(--font-mono);" title="Open ${escapeHtml(cl)} in Subclade Router">${escapeHtml(cl)}</th>${tds}</tr>`;
+    })
+    .join('');
+
+  container.innerHTML = `<table class="heatmap-table"><thead><tr><th>Clade</th>${headCells}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+
+  container.querySelectorAll<HTMLElement>('[data-clade]').forEach((el) => {
+    const cl = el.dataset.clade!;
+    el.addEventListener('click', () => onSelectClade(cl));
+  });
+
+  container.querySelectorAll<HTMLTableCellElement>('td[data-clade][data-country]').forEach((td) => {
+    const cell = cellMap.get(`${td.dataset.clade}__${td.dataset.country}`);
+    if (!cell) return;
+    td.addEventListener('mousemove', (evt) => {
+      tipShow(
+        evt,
+        `<strong>${escapeHtml(cell.clade)} &middot; ${escapeHtml(cell.country)}</strong><br/>` +
+          `Testers: <b>${cell.count.toLocaleString()}</b> / ${(cell.denominator ?? 0).toLocaleString()}<br/>` +
+          `Prevalence: <b>${cell.prevalence_pct.toFixed(3)}%</b><br/>` +
+          `95% CI: ${cell.ci95_low ?? '—'}% – ${cell.ci95_high ?? '—'}%<br/>` +
+          `Ratio vs. Ireland: <b>${cell.ratio_vs_ie !== null ? `${cell.ratio_vs_ie.toFixed(2)}×` : '—'}</b>`
+      );
+    });
+    td.addEventListener('mouseleave', tipHide);
+  });
 }
