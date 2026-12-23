@@ -3293,3 +3293,89 @@ html[data-theme="dusk"] .ie-stack-seg.dark-text {
   .ie-router-card { padding: 0.85rem; }
   .header-actions { flex-wrap: wrap !important; }
 }
+
+/* Zoomable family-tree wheel (tab 3) */
+.tree-wedge {
+  stroke: var(--surface);
+  stroke-width: 0.8;
+}
+.tree-wedge:hover {
+  fill-opacity: 1;
+}
+.tree-wedge.is-selected {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.tree-wedge-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  fill: #ffffff;
+  paint-order: stroke;
+  stroke: rgba(15, 23, 42, 0.35);
+  stroke-width: 2px;
+}
+.tree-hub circle {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.tree-hub-name {
+  font-size: 11px;
+  font-weight: 800;
+  fill: var(--ink);
+}
+.tree-hub-sub {
+  font-size: 9.5px;
+  fill: var(--ink-muted);
+}
+.tree-hub-up {
+  font-size: 8.5px;
+  fill: var(--accent);
+}
+.tree-kids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+}
+.tree-kids .example-chip .muted {
+  font-weight: 400;
+  margin-left: 0.2rem;
+}
+.tree-grid line {
+  stroke: var(--border);
+  stroke-dasharray: 2 3;
+}
+.tree-dot {
+  stroke: var(--surface);
+  stroke-width: 0.7;
+}
+.tree-dot-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.tree-axis text {
+  font-size: 10px;
+  fill: var(--ink-muted);
+}
+.tree-axis path,
+.tree-axis line {
+  stroke: var(--border-strong);
+}
+.tree-axis-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--ink-muted);
+}
+#tree-legend {
+  margin-bottom: 0.4rem;
+}
+.anc-branch-pills {
+  margin: 0 0 0.55rem;
+  align-items: center;
+}
+.ie-map-land {
+  vector-effect: non-scaling-stroke;
+}

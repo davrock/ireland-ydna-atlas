@@ -8,6 +8,7 @@ import {
   normalizeCountryKey,
   yfullUrl,
 } from '../utils/editorialAtlas';
+import { buildPaths } from '../utils/paths';
 import { escapeHtml, hideTip, showTip, type TipFn } from './composition';
 
 function fmtYear(y: number | null): string {
@@ -17,6 +18,19 @@ function fmtYear(y: number | null): string {
 }
 
 type MapView = 'north-atlantic' | 'britain-ireland' | 'ireland';
+
+const VIEW_LABELS: Record<MapView, string> = {
+  'north-atlantic': 'North Atlantic',
+  'britain-ireland': 'Britain & Ireland',
+  ireland: 'Ireland',
+};
+
+const GROUPS = [
+  { key: 'R-L21', label: 'R-L21' },
+  { key: 'Non-L21 R1b', label: 'Non-L21 R1b' },
+  { key: 'Non-R1b', label: 'Non-R1b' },
+  { key: 'Basal/Other R1b', label: 'Basal R1b' },
+];
 
 const VIEW_CENTERS: Record<MapView, { center: [number, number]; scale: number }> = {
   'north-atlantic': { center: [2.5, 53.2], scale: 820 },
@@ -49,6 +63,10 @@ export function initAncientMapModule(
   const detailEl = document.getElementById('anc-detail');
   const tableEl = document.getElementById('anc-table');
   const pendEl = document.getElementById('anc-pend-table');
+  const geoCountEl = document.getElementById('anc-geo-count');
+  const pendCountEl = document.getElementById('anc-pend-count');
+  const tableNoteEl = document.getElementById('anc-table-note');
+  const branchPillsEl = document.getElementById('anc-branch-pills');
   const sliderEl = document.getElementById('anc-year-slider') as HTMLInputElement | null;
   const yearLbl = document.getElementById('anc-year-label');
   const countLbl = document.getElementById('anc-count-label');
@@ -65,6 +83,8 @@ export function initAncientMapModule(
 
   let maxYear = sliderEl ? Number(sliderEl.value) : 1600;
   let groupFilter = 'ALL';
+  let branchFilter: string | null = null;
+  let currentTransform = d3.zoomIdentity;
   let cultureFilter: string | null = null;
   let irelandOnly = Boolean(ieChk?.checked);
   let showModern = Boolean(modernChk?.checked);
@@ -88,6 +108,8 @@ export function initAncientMapModule(
     };
   });
 
+  if (geoCountEl) geoCountEl.textContent = enriched.length.toLocaleString();
+
   const sampleCulture = new Map<string, string>();
   for (const s of enriched) {
     const txt = `${s.culture || ''} ${s.time_period || ''}`;
@@ -97,6 +119,26 @@ export function initAncientMapModule(
         break;
       }
     }
+  }
+
+  // Branch level: which highlighted Irish branches each burial's lineage passes through (a burial in R-M222 also
+  // counts for R-DF49 and R-L21), so the branch buttons can say how many burials each branch holds.
+  const branchOrder = [...data.composition.l21_breakdown, ...data.composition.non_l21_breakdown];
+  const branchColor = new Map(branchOrder.map((b) => [b.clade, b.color]));
+  const branchGroup = new Map(branchOrder.map((b) => [b.clade, b.bucket]));
+  const lineage = buildPaths(data.lookup);
+  const sampleBranches = new Map<string, Set<string>>();
+  for (const s of enriched) {
+    const path = lineage.get(s.mrca) ?? lineage.get(s.haplogroup) ?? [];
+    sampleBranches.set(s.code, new Set(path.filter((c) => branchColor.has(c))));
+  }
+  const branchCount = new Map<string, number>();
+  for (const set of sampleBranches.values()) for (const c of set) branchCount.set(c, (branchCount.get(c) ?? 0) + 1);
+  const groupCount = new Map<string, number>();
+  const groupColor = new Map<string, string>();
+  for (const s of enriched) {
+    groupCount.set(s.group, (groupCount.get(s.group) ?? 0) + 1);
+    if (!groupColor.has(s.group)) groupColor.set(s.group, s.color);
   }
 
   // Build modern prevalence lookup by normalized country name for heatmap overlay.
@@ -190,9 +232,14 @@ export function initAncientMapModule(
   function renderTables(filtered: typeof enriched): void {
     if (tableEl) {
       const q = searchQuery.trim().toLowerCase();
-      const rows = filtered
-        .filter((s) => !q || `${s.name} ${s.code} ${s.site} ${s.country} ${s.culture} ${s.haplogroup} ${s.doi || ''} ${s.pub || ''}`.toLowerCase().includes(q))
-        .slice(0, 120);
+      const matches = filtered.filter((s) => !q || `${s.name} ${s.code} ${s.site} ${s.country} ${s.culture} ${s.haplogroup} ${s.doi || ''} ${s.pub || ''}`.toLowerCase().includes(q));
+      const rows = matches.slice(0, 120);
+      if (tableNoteEl) {
+        tableNoteEl.textContent =
+          matches.length > rows.length
+            ? `Showing the first ${rows.length} of ${matches.length.toLocaleString()} matching burials. Type in the filter or narrow the map to see the rest.`
+            : `${matches.length.toLocaleString()} matching ${matches.length === 1 ? 'burial' : 'burials'}.`;
+      }
       tableEl.innerHTML = `
         <thead><tr><th>Sample</th><th>Site / Country</th><th>Date</th><th>Y-DNA</th><th>Source</th></tr></thead>
         <tbody>
@@ -217,6 +264,7 @@ export function initAncientMapModule(
 
     if (pendEl) {
       const pend = data.ancient.pending_coords;
+      if (pendCountEl) pendCountEl.textContent = pend.length.toLocaleString();
       pendEl.innerHTML = `
         <thead><tr><th>Code</th><th>Date</th><th>Y-DNA</th><th>Country</th><th>Group</th></tr></thead>
         <tbody>
@@ -241,6 +289,7 @@ export function initAncientMapModule(
     const filtered = enriched.filter((s) => {
       if (irelandOnly && s.country !== 'Ireland') return false;
       if (groupFilter !== 'ALL' && s.group !== groupFilter) return false;
+      if (branchFilter && !sampleBranches.get(s.code)?.has(branchFilter)) return false;
       if (cultureFilter && sampleCulture.get(s.code) !== cultureFilter) return false;
       if (s.year_mean !== null && s.year_mean > maxYear) return false;
       return true;
@@ -276,7 +325,8 @@ export function initAncientMapModule(
     const g = svg.append('g');
 
     // Hotspot overlay shading
-    const overlayClade = groupPrimaryClade[groupFilter] || 'R-L21';
+    const overlayClade =
+      branchFilter && data.heatmap.clades.includes(branchFilter) ? branchFilter : groupPrimaryClade[groupFilter] || 'R-L21';
     let maxPrev = 1;
     if (showModern) {
       for (const [k, v] of modernByCountryGroup) {
@@ -338,14 +388,26 @@ export function initAncientMapModule(
           .attr('stroke-width', (x) => (x.code === selectedCode ? 2.4 : x.country === 'Ireland' ? 1.1 : 0.6));
       });
 
-    // Zoom & pan controls
+    const hint = document.createElement('div');
+    hint.className = 'map-zoom-hint';
+    const phone = window.innerWidth <= 720;
+    const updateHint = (t: d3.ZoomTransform) => {
+      const moved = Math.abs(t.k - 1) > 0.01 || Math.abs(t.x) > 1 || Math.abs(t.y) > 1;
+      const view = moved ? 'Custom zoom' : VIEW_LABELS[irelandOnly ? 'ireland' : mapView];
+      hint.textContent = `${phone ? 'Two fingers to zoom and move' : 'Scroll to zoom · Drag to pan'} · ${view} (${t.k.toFixed(1)}×)`;
+    };
+
+    // Zoom & pan controls. One finger scrolls the page on a phone; two fingers (or the buttons) move the map.
     const zoom = d3
       .zoom<SVGSVGElement, unknown>()
+      .filter((ev) => (ev.type.startsWith('touch') ? ev.touches.length > 1 : (!ev.ctrlKey || ev.type === 'wheel') && !ev.button))
       .scaleExtent([0.8, 10])
       .on('zoom', (ev) => {
+        currentTransform = ev.transform;
         g.attr('transform', ev.transform.toString());
         const k = ev.transform.k;
         dots.attr('r', (d) => ((d.code === selectedCode ? 8.2 : d.country === 'Ireland' ? 5.8 : 3.9) / Math.sqrt(k)));
+        updateHint(ev.transform);
       });
     svg.call(zoom);
 
@@ -368,10 +430,10 @@ export function initAncientMapModule(
     );
     container!.appendChild(ctrlWrap);
 
-    const hint = document.createElement('div');
-    hint.className = 'map-zoom-hint';
-    hint.textContent = `${filtered.length} burials (${ieShown} IE) · ≤ ${fmtYear(maxYear)}${showModern ? ` · Modern ${overlayClade}` : ''}`;
     container!.appendChild(hint);
+    // Filters redraw the map; keep the reader's zoom instead of jumping back to the whole region.
+    svg.call(zoom.transform, currentTransform);
+    updateHint(currentTransform);
 
     renderTables(filtered);
   }
@@ -384,29 +446,60 @@ export function initAncientMapModule(
     redraw();
   }
 
-  // Wire group filter pills
-  if (pillsEl) {
-    const groups = [
-      { key: 'ALL', label: 'All Groups', color: '#475569' },
-      { key: 'R-L21', label: 'R-L21', color: '#15803d' },
-      { key: 'Non-L21 R1b', label: 'Non-L21 R1b', color: '#2563eb' },
-      { key: 'Non-R1b', label: 'Non-R1b', color: '#d97706' },
-    ];
-    pillsEl.innerHTML = groups
-      .map(
-        (gr) =>
-          `<button type="button" class="legend-pill ${gr.key === groupFilter ? 'active' : ''}" data-grp="${escapeHtml(gr.key)}">` +
-          `<span class="legend-dot" style="background:${gr.color}"></span>${escapeHtml(gr.label)}</button>`
-      )
-      .join('');
-    pillsEl.querySelectorAll<HTMLButtonElement>('button[data-grp]').forEach((btn) => {
-      btn.onclick = () => {
-        groupFilter = btn.dataset.grp || 'ALL';
-        pillsEl.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
-        redraw();
-      };
-    });
+  // Filter buttons, two levels: lineage group, then the highlighted branches inside it. Counts are mapped burials.
+  function renderPills(): void {
+    if (pillsEl) {
+      const groups = [
+        { key: 'ALL', label: 'All burials', color: '', n: enriched.length },
+        ...GROUPS.filter((gr) => groupCount.has(gr.key)).map((gr) => ({ ...gr, color: groupColor.get(gr.key) ?? '#475569', n: groupCount.get(gr.key)! })),
+      ];
+      pillsEl.innerHTML = groups
+        .map(
+          (gr) =>
+            `<button type="button" class="legend-btn ${gr.key === groupFilter ? 'active' : ''}" data-grp="${escapeHtml(gr.key)}" aria-pressed="${gr.key === groupFilter}">` +
+            `${gr.color ? `<span class="legend-dot" style="background:${escapeHtml(gr.color)}"></span>` : ''}${escapeHtml(gr.label)} (${gr.n.toLocaleString()})</button>`
+        )
+        .join('');
+      pillsEl.querySelectorAll<HTMLButtonElement>('button[data-grp]').forEach((btn) => {
+        btn.onclick = () => {
+          groupFilter = btn.dataset.grp || 'ALL';
+          if (branchFilter && groupFilter !== 'ALL' && branchGroup.get(branchFilter) !== groupFilter) branchFilter = null;
+          renderPills();
+          redraw();
+        };
+      });
+    }
+    if (branchPillsEl) {
+      const list = branchOrder
+        .filter((b) => (branchCount.get(b.clade) ?? 0) > 0 && (groupFilter === 'ALL' || b.bucket === groupFilter))
+        .sort((a, b) => (branchCount.get(b.clade) ?? 0) - (branchCount.get(a.clade) ?? 0));
+      const shown = groupFilter === 'ALL' ? list.slice(0, 14) : list;
+      if (branchFilter && !shown.some((b) => b.clade === branchFilter)) {
+        const sel = list.find((b) => b.clade === branchFilter);
+        if (sel) shown.push(sel);
+      }
+      branchPillsEl.hidden = shown.length === 0;
+      branchPillsEl.innerHTML =
+        `<span class="muted" style="font-size:0.75rem;">Branch:</span> ` +
+        shown
+          .map(
+            (b) =>
+              `<button type="button" class="legend-btn ${b.clade === branchFilter ? 'active' : ''}" data-branch="${escapeHtml(b.clade)}" aria-pressed="${b.clade === branchFilter}">` +
+              `<span class="legend-dot" style="background:${escapeHtml(b.color)}"></span>${escapeHtml(b.clade)} (${(branchCount.get(b.clade) ?? 0).toLocaleString()})</button>`
+          )
+          .join('') +
+        (groupFilter === 'ALL' && list.length > shown.length ? ` <span class="muted" style="font-size:0.75rem;">Pick a group for ${list.length - shown.length} more</span>` : '');
+      branchPillsEl.querySelectorAll<HTMLButtonElement>('button[data-branch]').forEach((btn) => {
+        btn.onclick = () => {
+          const c = btn.dataset.branch || null;
+          branchFilter = branchFilter === c ? null : c;
+          renderPills();
+          redraw();
+        };
+      });
+    }
   }
+  renderPills();
 
   // Wire region preset buttons
   document.querySelectorAll<HTMLButtonElement>('[data-map-view]').forEach((btn) => {
@@ -421,6 +514,7 @@ export function initAncientMapModule(
         if (ieChk) ieChk.checked = false;
       }
       document.querySelectorAll('[data-map-view]').forEach((b) => b.classList.toggle('active', b === btn));
+      currentTransform = d3.zoomIdentity;
       redraw();
     });
   });
@@ -455,6 +549,7 @@ export function initAncientMapModule(
 
   ieChk?.addEventListener('change', () => {
     irelandOnly = Boolean(ieChk.checked);
+    currentTransform = d3.zoomIdentity;
     document.querySelectorAll<HTMLButtonElement>('[data-map-view]').forEach((b) => {
       b.classList.toggle('active', b.dataset.mapView === (irelandOnly ? 'ireland' : mapView));
     });

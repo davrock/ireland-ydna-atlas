@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render high-DPI Ireland Y-DNA 1-page poster PNG/PDF and verify all 5 tabs + Soft Dusk + mobile in headless Chrome."""
+"""Render high-DPI Ireland Y-DNA 1-page poster PNG/PDF and verify all 6 tabs + Soft Dusk + mobile in headless Chrome."""
 import base64
 import http.server
 import json
@@ -162,9 +162,10 @@ def main():
             tabs = [
                 ("tab-composition", "01_composition_desktop.png", "document.querySelectorAll('#comp-chart svg rect.bar').length > 5", "panel-composition"),
                 ("tab-router", "02_router_desktop.png", "document.querySelectorAll('#router-result .ie-proj-card').length > 0", "panel-router"),
-                ("tab-heatmap", "03_heatmap_desktop.png", "document.querySelectorAll('#heatmap-chart td').length > 100", "panel-heatmap"),
-                ("tab-ancient", "04_ancient_desktop.png", "document.querySelectorAll('#ancient-map-chart svg circle.anc-dot').length > 50", "panel-ancient"),
-                ("tab-waves", "05_waves_desktop.png", "document.querySelectorAll('#ltt-chart svg path').length >= 3", "panel-waves"),
+                ("tab-tree", "03_tree_desktop.png", "document.querySelectorAll('#tree-sunburst svg path.tree-wedge').length > 20 && document.querySelectorAll('#tree-breadcrumb .crumb-btn').length > 0", "panel-tree"),
+                ("tab-heatmap", "04_heatmap_desktop.png", "document.querySelectorAll('#heatmap-chart td').length > 100", "panel-heatmap"),
+                ("tab-ancient", "05_ancient_desktop.png", "document.querySelectorAll('#ancient-map-chart svg circle.anc-dot').length > 50 && document.querySelectorAll('#anc-branch-pills [data-branch]').length > 5", "panel-ancient"),
+                ("tab-waves", "06_waves_desktop.png", "document.querySelectorAll('#ltt-chart svg path').length >= 3", "panel-waves"),
             ]
             for tab_id, fname, check_expr, panel_id in tabs:
                 app.eval(f"document.getElementById('overview-drawer').open = false; document.getElementById('{tab_id}').click();")
@@ -180,12 +181,12 @@ def main():
             app.eval("document.getElementById('theme-toggle-btn').click(); document.getElementById('tab-heatmap').click(); document.getElementById('panel-heatmap').scrollIntoView({block:'start'});")
             time.sleep(0.2)
             shot = app.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
-            (VERIFY_DIR / "06_heatmap_dusk.png").write_bytes(base64.b64decode(shot["data"]))
+            (VERIFY_DIR / "07_heatmap_dusk.png").write_bytes(base64.b64decode(shot["data"]))
 
             app.eval("document.getElementById('tab-ancient').click(); document.getElementById('panel-ancient').scrollIntoView({block:'start'});")
             time.sleep(0.2)
             shot = app.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
-            (VERIFY_DIR / "07_ancient_dusk.png").write_bytes(base64.b64decode(shot["data"]))
+            (VERIFY_DIR / "08_ancient_dusk.png").write_bytes(base64.b64decode(shot["data"]))
 
             # Mobile check (390x844)
             app.eval("document.getElementById('theme-toggle-btn').click();")
@@ -194,10 +195,10 @@ def main():
             time.sleep(0.25)
             overflow = app.eval("document.documentElement.scrollWidth - window.innerWidth")
             shot = app.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
-            (VERIFY_DIR / "08_mobile.png").write_bytes(base64.b64decode(shot["data"]))
+            (VERIFY_DIR / "09_mobile.png").write_bytes(base64.b64decode(shot["data"]))
             assert overflow <= 2, f"Mobile overflow: {overflow}px"
             assert len(app.errors) == 0, f"Console/JS errors: {app.errors}"
-            print(f"PASS: Ireland Y-DNA Atlas verified across 5 tabs + Soft Dusk + poster + mobile (overflow={overflow}px, 0 errors)!")
+            print(f"PASS: Ireland Y-DNA Atlas verified across 6 tabs + Soft Dusk + poster + mobile (overflow={overflow}px, 0 errors)!")
         finally:
             app.close()
     finally:

@@ -146,9 +146,10 @@
         <div class="tablist" role="tablist" aria-label="Ireland Y-DNA Atlas modules">
           <button type="button" role="tab" id="tab-composition" data-panel="panel-composition" aria-controls="panel-composition" aria-selected="true">1. Composition &amp; Non-L21</button>
           <button type="button" role="tab" id="tab-router" data-panel="panel-router" aria-controls="panel-router" aria-selected="false" tabindex="-1">2. Subclade &amp; Project Router</button>
-          <button type="button" role="tab" id="tab-heatmap" data-panel="panel-heatmap" aria-controls="panel-heatmap" aria-selected="false" tabindex="-1">3. 12-Nation Heatmap</button>
-          <button type="button" role="tab" id="tab-ancient" data-panel="panel-ancient" aria-controls="panel-ancient" aria-selected="false" tabindex="-1">4. Ancient DNA Map</button>
-          <button type="button" role="tab" id="tab-waves" data-panel="panel-waves" aria-controls="panel-waves" aria-selected="false" tabindex="-1">5. Waves &amp; Starbursts</button>
+          <button type="button" role="tab" id="tab-tree" data-panel="panel-tree" aria-controls="panel-tree" aria-selected="false" tabindex="-1">3. Family Tree Wheel</button>
+          <button type="button" role="tab" id="tab-heatmap" data-panel="panel-heatmap" aria-controls="panel-heatmap" aria-selected="false" tabindex="-1">4. 12-Nation Heatmap</button>
+          <button type="button" role="tab" id="tab-ancient" data-panel="panel-ancient" aria-controls="panel-ancient" aria-selected="false" tabindex="-1">5. Ancient DNA Map</button>
+          <button type="button" role="tab" id="tab-waves" data-panel="panel-waves" aria-controls="panel-waves" aria-selected="false" tabindex="-1">6. Waves &amp; Starbursts</button>
         </div>
       </div>
     </header>
@@ -263,7 +264,49 @@
         </div>
       </section>
 
-      <!-- TAB 3: 12-Nation Enrichment Heatmap -->
+      <!-- TAB 3: Zoomable family tree -->
+      <section role="tabpanel" id="panel-tree" aria-labelledby="tab-tree" tabindex="0" hidden>
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>Zoomable Irish Y-DNA Tree, Founder Starbursts &amp; Sleeper Bottlenecks</h2>
+              <p class="lead">
+                Each ring steps one split deeper down the family tree, from the haplogroups all Irish lines share to the surname-era branches.
+                Wedges are sized by men with an Irish paternal line who took an SNP test. <strong>Click any wedge to zoom in; click the centre to zoom back out.</strong>
+              </p>
+            </div>
+            <div class="seg-control" role="group" aria-label="Tree wheel colour mode">
+              <button type="button" class="seg-btn active" data-tree-color="branch" aria-pressed="true">By Major Branch</button>
+              <button type="button" class="seg-btn" data-tree-color="era" aria-pressed="false">By TMRCA Era</button>
+              <button type="button" class="seg-btn" data-tree-color="bottleneck" aria-pressed="false">By Bottleneck Length</button>
+            </div>
+          </div>
+
+          <div class="quick-zoom-bar" id="tree-quick-zoom"></div>
+
+          <div class="phylo-layout">
+            <div class="card">
+              <div id="tree-breadcrumb" class="phylo-breadcrumb"></div>
+              <div id="tree-legend" class="map-legend"></div>
+              <div id="tree-sunburst"></div>
+              <p class="small-note" style="margin-top:0.6rem;">
+                Where a line runs for several steps with no other branch carrying Irish testers, those steps share one ring, so every ring is a real split.
+                Empty space at the edge of a wedge is men who sit at that branch with no deeper named branch here.
+              </p>
+            </div>
+            <div class="side-stack">
+              <div class="card" id="tree-detail"></div>
+              <div class="card">
+                <h3>Bottleneck Span vs. Irish Branch Size (Log Scale)</h3>
+                <p class="small-note">Upper-right branches survived for thousands of years as a single male line before growing into hundreds or thousands of Irish descendants. Click a dot to find it in the wheel.</p>
+                <div id="tree-scatter"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: 12-Nation Enrichment Heatmap -->
       <section role="tabpanel" id="panel-heatmap" aria-labelledby="tab-heatmap" tabindex="0" hidden>
         <div class="panel-inner">
           <div class="section-head">
@@ -292,7 +335,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: Ancient DNA Map -->
+      <!-- TAB 5: Ancient DNA Map -->
       <section role="tabpanel" id="panel-ancient" aria-labelledby="tab-ancient" tabindex="0" hidden>
         <div class="panel-inner">
           <div class="section-head">
@@ -340,13 +383,14 @@
           <div class="map-layout">
             <div class="card">
               <div class="map-toolbar">
-                <div class="map-legend" id="anc-filter-pills"></div>
+                <div class="map-legend" id="anc-filter-pills" role="group" aria-label="Filter burials by lineage group"></div>
                 <div class="map-view-strip" role="group" aria-label="Map region presets">
                   <button type="button" class="mini-view-btn active" data-map-view="north-atlantic">North Atlantic</button>
                   <button type="button" class="mini-view-btn" data-map-view="britain-ireland">Britain &amp; Ireland</button>
                   <button type="button" class="mini-view-btn" data-map-view="ireland">Ireland</button>
                 </div>
               </div>
+              <div class="map-legend anc-branch-pills" id="anc-branch-pills" role="group" aria-label="Filter burials by branch"></div>
               <div id="ancient-map-chart" class="map-stage"></div>
             </div>
             <div class="side-stack">
@@ -356,6 +400,7 @@
                 <ul class="insight-list" style="font-size:0.82rem;">
                   <li><strong>Scroll to zoom and drag to pan</strong> (or use the +/&minus;/Reset buttons) anywhere across Ireland, Britain, and the North Atlantic.</li>
                   <li>Click any burial dot or catalog row to inspect <strong>primary study citations &amp; DOIs</strong>, mtDNA, radiocarbon span, and direct Discover/YFull links.</li>
+                  <li><strong>Two levels of filter:</strong> pick a lineage group, then one of its branches (a burial in <code>R-M222</code> also counts for <code>R-DF49</code>). Counts are burials with dig coordinates.</li>
                 </ul>
               </div>
             </div>
@@ -364,15 +409,16 @@
           <div class="grid-2">
             <div class="card deferred-table-card">
               <div class="card-head-row">
-                <h3>Searchable Burial Catalog</h3>
+                <h3>Searchable Burial Catalog (<span id="anc-geo-count">—</span> with dig coordinates)</h3>
                 <input type="search" id="anc-search-input" class="text-input" style="max-width:260px;" placeholder="Filter site, country, culture, SNP, DOI..." />
               </div>
               <div class="table-scroll" tabindex="0" role="region" aria-label="Geocoded ancient burials">
                 <table class="data-table" id="anc-table"></table>
               </div>
+              <p class="small-note" id="anc-table-note" aria-live="polite" style="margin:0.5rem 0 0;"></p>
             </div>
             <div class="card deferred-table-card">
-              <h3>Recent Placements Awaiting Coordinates</h3>
+              <h3>Recent Placements Awaiting Coordinates (<span id="anc-pend-count">—</span>)</h3>
               <div class="table-scroll" tabindex="0" role="region" aria-label="Pending ancient burials">
                 <table class="data-table" id="anc-pend-table"></table>
               </div>
@@ -381,7 +427,7 @@
         </div>
       </section>
 
-      <!-- TAB 5: Waves & Starbursts -->
+      <!-- TAB 6: Waves & Starbursts -->
       <section role="tabpanel" id="panel-waves" aria-labelledby="tab-waves" tabindex="0" hidden>
         <div class="panel-inner">
           <div class="section-head">

@@ -1,4 +1,5 @@
 import { escapeHtml, renderComposition } from './charts/composition';
+import { initFamilyTreeModule, type FamilyTreeController } from './charts/familyTree';
 import { renderHeatmap } from './charts/heatmap';
 import { initWavesModule, type WavesController } from './charts/waves';
 import type { IrelandAtlasData, LookupClade } from './types';
@@ -60,13 +61,17 @@ const SHOWCASE_CLADES = [
   'I-M253', 'I-M223', 'I-P37', 'R-M420', 'J-M172', 'E-V13',
 ];
 
-const TABS = ['composition', 'router', 'heatmap', 'ancient', 'waves'];
+const TABS = ['composition', 'router', 'tree', 'heatmap', 'ancient', 'waves'];
+/** The sibling atlases call their tree tab "phylo"; accept their links too. */
+const TAB_ALIASES: Record<string, string> = { phylo: 'tree' };
 let selectedInUrl = false;
 let search: CladeSearch | null = null;
 let restReady = false;
 let mapModule: typeof import('./charts/ancientMap') | null = null;
 let mapCtrl: import('./charts/ancientMap').AncientMapController | null = null;
 let wavesCtrl: WavesController | null = null;
+let treeCtrl: FamilyTreeController | null = null;
+let treeClade: string | null = null;
 let paths = new Map<string, string[]>();
 let tipApi: ReturnType<typeof createTooltip>;
 
@@ -82,7 +87,13 @@ function switchTab(tab: string): void {
   });
   tipApi?.hideTip();
   renderActiveTab();
-  syncUrlState(activeTab, activeTab === 'router' && selectedInUrl ? selectedClade : null);
+  syncUrlState(activeTab, urlClade());
+}
+
+function urlClade(): string | null {
+  if (activeTab === 'router' && selectedInUrl) return selectedClade;
+  if (activeTab === 'tree' && treeClade) return treeClade;
+  return null;
 }
 
 function openCladeInRouter(clade: string): void {
@@ -102,6 +113,25 @@ function ensureAncientMap(): void {
   }
 }
 
+function ensureTree(): void {
+  if (!restReady) return;
+  if (!treeCtrl) {
+    treeCtrl = initFamilyTreeModule(DATA, paths, {
+      showTip: tipApi.showTip,
+      hideTip: tipApi.hideTip,
+      openProfile: openCladeInRouter,
+      onSelect: (clade) => {
+        treeClade = clade || null;
+        if (treeClade) setSuiteClade(treeClade, paths.get(treeClade) ?? []);
+        syncUrlState('tree', treeClade);
+      },
+    });
+    if (treeClade) treeCtrl.zoomToClade(treeClade);
+  } else {
+    treeCtrl.redraw();
+  }
+}
+
 function ensureWaves(): void {
   if (!wavesCtrl) {
     wavesCtrl = initWavesModule(DATA, tipApi.showTip, tipApi.hideTip);
@@ -117,6 +147,8 @@ function renderActiveTab(): void {
     renderCompositionTables();
   } else if (activeTab === 'router') {
     renderRouter();
+  } else if (activeTab === 'tree') {
+    ensureTree();
   } else if (activeTab === 'heatmap') {
     renderHeatmap(DATA, heatmapMode, openCladeInRouter, tipApi.showTip, tipApi.hideTip);
   } else if (activeTab === 'ancient') {
@@ -511,14 +543,18 @@ async function init(): Promise<void> {
       `Y-DNA Atlas Suite. https://davrock.github.io/ireland-ydna-atlas/`
   );
 
-  const applyUrl = (st: UrlState) => {
+  const applyUrl = (raw: UrlState) => {
+    const st = raw.tab && TAB_ALIASES[raw.tab] ? { ...raw, tab: TAB_ALIASES[raw.tab] } : raw;
     if (st.clade && !(st.tab && TABS.includes(st.tab))) {
       search?.open(st.clade, st.via);
       syncUrlState(null, st.clade);
       return;
     }
     search?.close();
-    if (st.clade) {
+    if (st.clade && st.tab === 'tree') {
+      treeClade = st.clade;
+      treeCtrl?.zoomToClade(st.clade);
+    } else if (st.clade) {
       selectedClade = st.clade;
       selectedInUrl = true;
     }

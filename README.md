@@ -7,9 +7,10 @@ An open, aggregate, **GDPR-clean** companion for the **Ireland yDNA** (`ireland-
 ## Key Features
 1. **Ireland Composition & Non-L21 Breakdown:** Decomposes all 22,459 Ireland-EKA testers into R-L21 (`56.92%` raw / `62.84%` resolved), Confirmed Non-L21 R1b (`14.13%` / `15.60%`), Non-R1b (`19.53%` / `21.56%`), and Unrefined Basal R1b (`9.42%`) — showing that **37.16% of resolved Irish lines are Non-L21**.
 2. **Subclade & Project Router ("Where Do I Belong?"):** Searchable SNP index showing ancestor chains, Formed vs. TMRCA bottleneck cautions, normalized country prevalence bars, and direct links to matching FTDNA projects — plus a quick timeout-free guide for searching Ireland yDNA's 12,000-member results table.
-3. **12-Nation Enrichment Matrix:** Side-by-side comparison of Ireland, Britain, Scandinavia, and Continental Europe using Discover per-country tester denominators.
-4. **Ireland & North Atlantic Ancient DNA Map:** Timeline map of 695 published ancient burials (45 in Ireland) with clade filters and searchable catalog.
-5. **Diversification Waves & Starbursts:** Lineage-Through-Time comparison of R-L21 vs. Non-L21 R1b vs. Non-R1b branching pulses (`3000 BCE → 1500 CE`), plus top Irish starbursts and sleeper bottlenecks.
+3. **Zoomable Family Tree Wheel:** Sunburst of the Irish tree sized by Irish-line testers, one ring per split (single-line steps are folded into the branch below), with breadcrumb, quick zoom, drill-down buttons, colour by major branch, TMRCA era or bottleneck length, and a bottleneck-vs-size scatter. Link with `?tab=tree&clade=R-M222` (the siblings' `?tab=phylo` also works).
+4. **12-Nation Enrichment Matrix:** Side-by-side comparison of Ireland, Britain, Scandinavia, and Continental Europe using Discover per-country tester denominators.
+5. **Ireland & North Atlantic Ancient DNA Map:** Timeline map of 695 published ancient burials (45 in Ireland) with two levels of filter (lineage group, then branch, each with burial counts), zoom readout, and a searchable catalog.
+6. **Diversification Waves & Starbursts:** Lineage-Through-Time comparison of R-L21 vs. Non-L21 R1b vs. Non-R1b branching pulses (`3000 BCE → 1500 CE`), plus top Irish starbursts and sleeper bottlenecks.
 
 ## Build & Verification
 
@@ -32,9 +33,9 @@ Link to any branch with `?clade=R-M222`, or to a tab with `?tab=ancient&clade=R-
 
 ## Shared code
 
-`src/suite.css`, `src/utils/{suite,atlasTools,editorialAtlas,lineage}.ts`, `scripts/split_data.ts` and `tests/lineage.test.ts` are the same in all four repos. Edit them in `ydna-world-atlas`, then run `scripts/sync_suite.sh` there (`--check` reports differences). Run the unit tests with `npm test`.
+`src/suite.css`, `src/utils/{suite,atlasTools,editorialAtlas,lineage}.ts`, `scripts/{split_data,clade_pages_core}.ts` and `tests/{lineage,clade_pages}.test.ts` are the same in all four repos. Edit them in `ydna-world-atlas`, then run `scripts/sync_suite.sh` there (`--check` reports differences). Run the unit tests with `npm test`.
 
-`npm run build` also writes a plain page for each branch with 25 or more Irish-line testers (`dist/clade/`), an A to Z index and a sitemap.
+`npm run build` also writes a rich static atlas page for every subclade in the dataset (**1,131** branches under `dist/clade/`), an A–Z directory with quick filtering, and `dist/sitemap.xml`.
 
 ## Privacy, Attribution & Non-Affiliation
 

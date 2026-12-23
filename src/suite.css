@@ -50,7 +50,8 @@ html[data-theme="dusk"] .tier-bar .tier-bar-inner > span, html[data-theme="dusk"
 .cc-bar { height: 9px; background: var(--surface-alt); border-radius: 5px; overflow: hidden; }
 .cc-bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
 .cc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; }
-.cc-actions button { min-height: 40px; }
+.cc-actions button, .cc-actions a { min-height: 40px; }
+.cc-actions a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .clade-card .cc-more { font-size: 0.9rem; line-height: 1.8; margin: 0; max-width: none; }
 
 /* Loading placeholders: any chart, map or table body that has not been drawn yet */
@@ -98,5 +99,5 @@ html[data-theme="dusk"] .tier-bar .tier-bar-inner > span, html[data-theme="dusk"
   .map-stage { min-height: 0; }
   .card { padding-inline: 0.85rem; }
   .clade-card { padding: 0.95rem; }
-  .cc-actions button { flex: 1 1 45%; }
+  .cc-actions button, .cc-actions a { flex: 1 1 45%; }
 }

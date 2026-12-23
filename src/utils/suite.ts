@@ -133,6 +133,7 @@ function cardHtml(m: CladeCardModel, current: AtlasId, note: string): string {
       </div>
       <div class="cc-actions">
         ${m.actions.map((a, i) => `<button type="button" class="${i === 0 ? 'btn-primary' : 'btn-secondary'}" data-cc-act="${i}">${esc(a.label)}</button>`).join('')}
+        <a class="btn-secondary" href="./clade/${encodeURIComponent(m.clade)}/">Full clade page</a>
         <button type="button" class="btn-secondary" data-cc="share">Copy link</button>
         <button type="button" class="btn-secondary" data-cc="image">Save as image</button>
       </div>
