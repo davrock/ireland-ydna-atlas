@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildBurialIndex,
+  buildCitationText,
+  buildForumSummary,
   buildFullPaths,
+  buildResearchGuidance,
   buildStylesheet,
+  estimateGenerations,
   isSafeCladeName,
   lowercasePreservingAcronyms,
   renderCladePageHtml,
@@ -486,4 +490,94 @@ test('renderCladePageHtml renders Homeland/Diaspora & Enrichment callouts when p
   });
   assert.ok(!withoutEnrich.includes('class="geo-callouts"'));
   assert.ok(!withoutEnrich.includes('Peak Enrichment'));
+});
+
+test('estimateGenerations, buildResearchGuidance, buildCitationText, buildForumSummary, and print CSS work cleanly', () => {
+  assert.equal(estimateGenerations(null, 2026), null);
+  assert.equal(estimateGenerations(-1047, 2026), 102);
+  assert.equal(estimateGenerations(2020, 2026), 1);
+
+  const leafBottleneck: CladePageModel = {
+    clade: 'R-TESTLEAF',
+    parent: 'R-S1194',
+    subtitle: 'Test </script> XSS',
+    groupLabel: 'R-S1194',
+    groupColor: '#1d4ed8',
+    testers: 10,
+    testersLabel: 'Global Big Y testers',
+    shareStat: { value: '0.38%', label: 'Share of R-S1194' },
+    formedMean: -1200,
+    tmrcaMean: 400,
+    bottleneckYrs: 1600,
+    variantsCount: 9,
+    childCount: 0,
+    projectCoveragePct: 22,
+    ancestors: ['R-S1194', 'R-TESTLEAF'],
+    countries: {
+      ofClade: 'R-S1194',
+      isInherited: true,
+      rows: [{ country: 'Ireland', count: 120, prevalencePct: 4.5 }],
+    },
+    discoverUrl: 'https://discover.familytreedna.com/y-dna/R-TESTLEAF/story',
+  };
+
+  const s1194Config: AtlasPageConfig = { ...testConfig, atlasId: 's1194', atlasShort: 'R-S1194', atlasTitle: 'R-S1194 Global Atlas' };
+  const tips = buildResearchGuidance(leafBottleneck, s1194Config);
+  assert.ok(tips.some((t) => t.includes('Deep bottleneck (1,600 yrs')));
+  assert.ok(tips.some((t) => t.includes('Terminal leaf in this snapshot (9 defining SNPs)')));
+  assert.ok(tips.some((t) => t.includes('Low FTDNA project coverage (22%')));
+
+  const starburstModel: CladePageModel = {
+    ...leafBottleneck,
+    clade: 'R-STAR',
+    bottleneckYrs: 100,
+    childCount: 12,
+    isStarburst: true,
+    projectCoveragePct: 60,
+    testers: 500,
+  };
+  const starTips = buildResearchGuidance(starburstModel, s1194Config);
+  assert.ok(starTips.some((t) => t.includes('Multi-branch expansion (12 direct sub-branches)')));
+
+  const cite = buildCitationText(leafBottleneck, s1194Config, true);
+  assert.ok(cite.includes('FTDNA Discover v2026.11.29 (2026-12-23)'));
+  assert.ok(cite.includes('AADR v66.p1'));
+  assert.ok(cite.includes('https://davrock.github.io/ydna-world-atlas/clade/R-TESTLEAF/'));
+
+  const md = buildForumSummary(leafBottleneck, s1194Config, leafBottleneck.ancestors, 'markdown', 2026);
+  assert.ok(md.includes('**R-TESTLEAF**'));
+  assert.ok(md.includes('~54 gen at 30 yrs/gen'));
+  assert.ok(md.includes('Ireland (4.5%)'));
+
+  const bb = buildForumSummary(leafBottleneck, s1194Config, leafBottleneck.ancestors, 'bbcode', 2026);
+  assert.ok(bb.includes('[b]R-TESTLEAF[/b]'));
+  assert.ok(bb.includes('[list]'));
+  assert.ok(bb.includes('[url=https://davrock.github.io/ydna-world-atlas/clade/R-TESTLEAF/]'));
+
+  const html = renderCladePageHtml({
+    config: s1194Config,
+    model: leafBottleneck,
+    path: leafBottleneck.ancestors,
+    parentTmrca: -2904,
+    children: [],
+    siblings: [],
+    hasPage: new Set(['R-S1194', 'R-TESTLEAF']),
+    aliases: [],
+    nearest: null,
+  });
+  assert.ok(html.includes('~54 generations to MRCA (~30 yrs/gen)'));
+  assert.ok(html.includes('class="panel research-panel"'));
+  assert.ok(html.includes('class="cite-actions"'));
+  assert.ok(html.includes('data-copy-key="citation"'));
+  assert.ok(html.includes('data-copy-key="markdown"'));
+  assert.ok(html.includes('data-copy-key="bbcode"'));
+  assert.ok(html.includes('id="print-dossier-btn"'));
+  assert.ok(html.includes('id="clade-copy-data"'));
+  assert.ok(!html.includes('Test </script> XSS'));
+  assert.ok(html.includes('\\u003c/script>'));
+
+  const css = buildStylesheet(s1194Config);
+  assert.ok(css.includes('@page{size:auto;margin:11mm}'));
+  assert.ok(css.includes('@media print{'));
+  assert.ok(css.includes('break-inside:avoid'));
 });

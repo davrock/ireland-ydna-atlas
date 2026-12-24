@@ -92,6 +92,7 @@ export interface CladePageModel {
   countries: { ofClade: string; isInherited: boolean; rows: CladeCountryRow[] } | null;
   projects?: { name: string; url: string; scope?: string; summary?: string }[];
   extraKpis?: { value: string; label: string }[];
+  projectCoveragePct?: number | null;
   extraAction?: { label: string; href: string };
   deepAtlasUrl?: string | null;
   discoverUrl: string;
@@ -373,6 +374,7 @@ h3{font:600 1rem/1.3 var(--font-sans);margin:0 0 .45rem}
 .aliases{margin:0 0 .65rem;font-size:.86rem;color:var(--ink-faint)}
 .lead{margin:.4rem 0 1rem;max-width:74ch;font-size:1.02rem;line-height:1.62}
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
+.cite-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-top:.6rem}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:40px;padding:.5rem .95rem;border-radius:8px;font:600 .9rem/1.2 var(--font-sans);text-decoration:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink)}
 .btn:hover{background:var(--surface-alt)}
 .btn-primary{background:var(--accent);color:#fff;border-color:transparent}
@@ -380,6 +382,12 @@ html[data-theme="dusk"] .btn-primary{color:#0f172a}
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]) .btn-primary{color:#0f172a}}
 .btn-primary:hover{filter:brightness(1.06);background:var(--accent)}
 .btn-ghost{background:transparent;border-color:var(--border);color:var(--accent)}
+.btn-tool{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:.38rem .75rem;border-radius:7px;border:1px solid var(--border-strong);background:var(--surface-alt);color:var(--ink);font:600 .83rem/1.2 var(--font-sans);cursor:pointer}
+.btn-tool:hover{border-color:var(--accent);color:var(--accent)}
+.copy-status{font-size:.82rem;font-weight:600;color:var(--accent);min-height:1.2em}
+.research-panel .era-summary{margin:0 0 .5rem;font-size:.94rem}
+.guidance-list{margin:.35rem 0 0;padding-left:1.2rem;font-size:.92rem}
+.guidance-list li{margin:.28rem 0;color:var(--ink-muted)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem;margin:1.25rem 0}
 .kpis[data-kpi-count="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
 .kpis[data-kpi-count="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -480,10 +488,179 @@ footer a{color:var(--accent)}
   .suite-inner,.wrap{padding:0 .9rem}
   .panel{padding:.95rem}
   .actions .btn{flex:1 1 46%}
+  .cite-actions .btn-tool{flex:1 1 45%}
   .bar-cell{width:24%;min-width:72px}
   .kpis,.kpis[data-kpi-count]{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpis[data-kpi-count="5"] .kpi:last-child,.kpis[data-kpi-count="7"] .kpi:last-child{grid-column:1 / -1}
+}
+@page{size:auto;margin:11mm}
+@media print{
+  :root,html[data-theme="dusk"],html[data-theme="light"]{color-scheme:light;--bg:#ffffff;--surface:#ffffff;--surface-alt:#f6f6f4;--border:#cbd5e1;--border-strong:#94a3b8;--ink:#0f172a;--ink-muted:#334155;--ink-faint:#475569;--accent:${accentL};--accent-soft:${softL};--warn-bg:#fef3c7;--warn-fg:#92400e;--warn-line:#f59e0b;--mm-ocean:#edf3f8;--mm-land:#e5e2d9;--mm-border:#cbd5e1;--ok-bg:#dcfce7;--ok-fg:#166534}
+  body{background:#fff;color:#0f172a;font-size:10pt;line-height:1.4}
+  a{color:#0f172a;text-decoration:none}
+  .suite-bar,.crumbs,.actions,.cite-actions,.also-grid,[aria-labelledby="sec-also"],details summary,footer{display:none!important}
+  .wrap{max-width:100%;padding:0}
+  .hero{padding:0 0 .5rem}
+  h1{font-size:18pt;margin:0 0 .2rem}
+  h2{font-size:12pt;margin:0 0 .35rem}
+  .lead{font-size:9.8pt;margin:.2rem 0 .45rem}
+  .kpis{margin:.5rem 0;gap:.35rem;break-inside:avoid}
+  .kpi{padding:.4rem .55rem;border-radius:6px}
+  .kpi-val{font-size:11.5pt}
+  .panel{padding:.6rem .75rem;margin:.5rem 0;border-radius:6px;break-inside:avoid}
+  .svg-wrap,.research-panel,.geo-callouts{break-inside:avoid}
 }`;
+}
+
+export function snapshotRefYear(generatedDate: string): number {
+  const y = Number(generatedDate.slice(0, 4));
+  return Number.isFinite(y) && y >= 2000 ? y : 2026;
+}
+
+export function estimateGenerations(tmrcaMean: number | null | undefined, refYear = 2026): number | null {
+  if (tmrcaMean === null || tmrcaMean === undefined || !Number.isFinite(tmrcaMean)) return null;
+  return Math.max(1, Math.round((refYear - tmrcaMean) / 30));
+}
+
+function describeEraContext(era: string): string {
+  switch (era) {
+    case 'Ice Age & Paleolithic':
+      return 'Deep pre-agricultural hunter-gatherer dispersal across Eurasia and early human refugia.';
+    case 'Mesolithic':
+      return 'Post-glacial recolonization of northern Eurasia prior to the spread of farming.';
+    case 'Neolithic & Steppe':
+      return 'Agricultural expansion and Pontic-Caspian Steppe pastoralist migrations.';
+    case 'Bell Beaker & Early Bronze':
+      return 'Rapid Bell Beaker and Early Bronze Age metalworking networks across Atlantic and Central Europe.';
+    case 'Later Bronze Age':
+      return 'Middle-to-Late Bronze Age regional consolidation and pre-Collapse societies.';
+    case 'Iron Age & Roman':
+      return 'Classical Antiquity, Celtic/Germanic/Italic Iron Age tribes, and Roman provincial mobility.';
+    case 'Early Medieval':
+      return 'Migration Period, Insular medieval kingdoms, and early surname or clan formation horizons.';
+    case 'Medieval & Later':
+      return 'High-to-Late Medieval and early modern genealogical and surname timeframe.';
+    default:
+      return 'TMRCA is not yet resolved in this snapshot; additional Big Y or WGS testers help refine age estimates.';
+  }
+}
+
+export function buildResearchGuidance(m: CladePageModel, config: AtlasPageConfig): string[] {
+  const tips: string[] = [];
+  const gap =
+    m.bottleneckYrs ??
+    (m.formedMean !== null && m.tmrcaMean !== null ? Math.max(0, m.tmrcaMean - m.formedMean) : null);
+  if (gap !== null && gap >= 1500) {
+    tips.push(
+      `Deep bottleneck (${gap.toLocaleString('en')} yrs between formation and TMRCA): only one tested male line survived across this span, so the older formation date does not pinpoint when the branch entered a modern region.`,
+    );
+  } else if (gap !== null && gap >= 600) {
+    tips.push(
+      `Multi-century bottleneck (${gap.toLocaleString('en')} yrs): ancient DNA or closer cousin testing is needed to narrow where this line resided between ${fmtYear(m.formedMean)} and ${fmtYear(m.tmrcaMean)}.`,
+    );
+  }
+  if (m.childCount === 0) {
+    const snpNote =
+      m.variantsCount !== null && m.variantsCount !== undefined && m.variantsCount > 0
+        ? ` (${m.variantsCount.toLocaleString('en')} defining SNPs)`
+        : '';
+    tips.push(
+      `Terminal leaf in this snapshot${snpNote}: no downstream sub-branches are yet named here. Big Y-700 or WGS testing by a known patrilineal cousin can split this leaf into new subclades.`,
+    );
+  } else if (m.isStarburst || m.childCount >= 8) {
+    tips.push(
+      `Multi-branch expansion (${m.childCount.toLocaleString('en')} direct sub-branches): high-resolution SNP testing (Big Y-700 or WGS) rather than STR markers alone is recommended to place kits into the right daughter clade.`,
+    );
+  }
+  if (m.projectCoveragePct !== null && m.projectCoveragePct !== undefined && m.projectCoveragePct < 35) {
+    tips.push(
+      `Low FTDNA project coverage (${m.projectCoveragePct.toFixed(0)}% of known Big Y kits): joining the ${config.atlasShort} FTDNA group project pools private variants and sharpens downstream branching.`,
+    );
+  } else if (m.projects && m.projects.length > 0) {
+    tips.push(
+      `Relevant FTDNA group projects available (${m.projects.length} listed below): joining a regional or haplogroup project pools private SNP discoveries and STR modal comparisons.`,
+    );
+  } else if (m.testers < 25) {
+    tips.push(
+      `Small tested sample (${m.testers.toLocaleString('en')} ${lowercasePreservingAcronyms(m.testersLabel)}): recruiting known patrilineal relatives or surname-project matches to upgrade to Big Y-700 improves age bounds and downstream resolution.`,
+    );
+  }
+  if (tips.length === 0) {
+    tips.push(
+      `Compare Big Y private variants and STR markers against closest matches in FTDNA Discover or ${config.atlasShort} group projects to uncover sub-branches younger than ${fmtYear(m.tmrcaMean)}.`,
+    );
+  }
+  return tips;
+}
+
+export function buildCitationText(m: CladePageModel, config: AtlasPageConfig, hasAncient: boolean): string {
+  const canonicalUrl = `${config.siteUrl}/clade/${encodeURIComponent(m.clade)}/`;
+  const aadr = hasAncient ? ' with Allen Ancient DNA Resource (AADR v66.p1, doi:10.7910/DVN/FFIDCW)' : '';
+  return `${m.clade} — ${config.atlasTitle}, snapshot of FTDNA Discover v${config.discoverVersion} (${config.generatedDate})${aadr}. ${canonicalUrl} (Aggregate data only; zero PII.)`;
+}
+
+export function buildForumSummary(
+  m: CladePageModel,
+  config: AtlasPageConfig,
+  path: string[],
+  format: 'markdown' | 'bbcode',
+  refYear: number,
+  nearest?: BurialMatch<CladeAncientSample> | null,
+): string {
+  const canonicalUrl = `${config.siteUrl}/clade/${encodeURIComponent(m.clade)}/`;
+  const nick = m.subtitle || '';
+  const gens = estimateGenerations(m.tmrcaMean, refYear);
+  const era = classifyEra(m.tmrcaMean ?? m.formedMean);
+  const sharePart = m.shareStat ? ` (${m.shareStat.value} ${lowercasePreservingAcronyms(m.shareStat.label)})` : '';
+  const ageBits = [
+    m.formedMean !== null ? `Formed ~${fmtYear(m.formedMean)}` : '',
+    `TMRCA ~${fmtYear(m.tmrcaMean)}`,
+    gens !== null ? `~${gens.toLocaleString('en')} gen at 30 yrs/gen` : '',
+    era !== 'Undated' ? era : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const shortPath = path.length > 6 ? `${path[0]} › … › ${path.slice(-5).join(' › ')}` : path.join(' › ');
+  const topCountries = (m.countries?.rows ?? [])
+    .filter((r) => r.count > 0)
+    .sort((a, b) => (b.prevalencePct ?? -1) - (a.prevalencePct ?? -1) || b.count - a.count)
+    .slice(0, 3)
+    .map((r) =>
+      r.prevalencePct !== null ? `${r.country} (${fmtPct(r.prevalencePct)})` : `${r.country} (${r.count.toLocaleString('en')})`,
+    );
+  const ancientLine = nearest
+    ? `${nearest.total.toLocaleString('en')} ${nearest.total === 1 ? 'burial' : 'burials'} sharing ${nearest.shared}`
+    : '';
+
+  if (format === 'bbcode') {
+    const lines = [
+      `[b]${m.clade}[/b]${nick ? ` (${nick})` : ''} — ${config.atlasTitle}`,
+      `[list]`,
+      `[*][b]Testers:[/b] ${m.testers.toLocaleString('en')} ${lowercasePreservingAcronyms(m.testersLabel)}${sharePart}`,
+      `[*][b]Age:[/b] ${ageBits}`,
+      `[*][b]Lineage:[/b] ${shortPath}`,
+    ];
+    if (topCountries.length) {
+      lines.push(`[*][b]Top regions${m.countries?.isInherited ? ` (${m.countries.ofClade})` : ''}:[/b] ${topCountries.join(', ')}`);
+    }
+    if (ancientLine) lines.push(`[*][b]Closest ancient DNA:[/b] ${ancientLine}`);
+    lines.push(`[*][b]Source:[/b] [url=${canonicalUrl}]${config.atlasShort} Atlas (FTDNA Discover v${config.discoverVersion})[/url]`);
+    lines.push(`[/list]`);
+    return lines.join('\n');
+  }
+
+  const lines = [
+    `**${m.clade}**${nick ? ` (${nick})` : ''} — ${config.atlasTitle}`,
+    `- **Testers:** ${m.testers.toLocaleString('en')} ${lowercasePreservingAcronyms(m.testersLabel)}${sharePart}`,
+    `- **Age:** ${ageBits}`,
+    `- **Lineage:** ${shortPath}`,
+  ];
+  if (topCountries.length) {
+    lines.push(`- **Top regions${m.countries?.isInherited ? ` (${m.countries.ofClade})` : ''}:** ${topCountries.join(', ')}`);
+  }
+  if (ancientLine) lines.push(`- **Closest ancient DNA:** ${ancientLine}`);
+  lines.push(`- **Source:** [${config.atlasShort} Atlas · FTDNA Discover v${config.discoverVersion}](${canonicalUrl})`);
+  return lines.join('\n');
 }
 
 function renderTimelineSvg(
@@ -1426,6 +1603,24 @@ ${p.summary ? `<div class="burial-meta">${esc(p.summary)}</div>` : ''}
 </section>`
       : '';
 
+  // Research context, generations & copy/export payloads
+  const refYear = snapshotRefYear(config.generatedDate);
+  const gens = estimateGenerations(m.tmrcaMean, refYear);
+  const guidanceItems = buildResearchGuidance(m, config);
+  const researchSection = `<section class="panel research-panel" aria-labelledby="sec-research">
+<div class="panel-head"><h2 id="sec-research">Research context &amp; next steps</h2><span class="faint">${gens !== null ? `~${gens.toLocaleString('en')} generations to MRCA (~30 yrs/gen)` : 'Age estimate pending'}</span></div>
+<p class="era-summary"><strong>${esc(era)}</strong> &mdash; ${esc(describeEraContext(era))}</p>
+<ul class="guidance-list">${guidanceItems.map((tip) => `<li>${esc(tip)}</li>`).join('')}</ul>
+</section>`;
+
+  const copyPayload = {
+    citation: buildCitationText(m, config, Boolean(nearest && nearest.total > 0)),
+    markdown: buildForumSummary(m, config, path, 'markdown', refYear, nearest),
+    bbcode: buildForumSummary(m, config, path, 'bbcode', refYear, nearest),
+  };
+  const copyScript = `<script type="application/json" id="clade-copy-data">${escJsonLd(copyPayload)}</script>
+<script>(function(){var dEl=document.getElementById('clade-copy-data'),st=document.getElementById('copy-status'),pBtn=document.getElementById('print-dossier-btn');if(pBtn){pBtn.addEventListener('click',function(){window.print();});}if(!dEl)return;var payload={};try{payload=JSON.parse(dEl.textContent||'{}');}catch(e){return;}var timer=null;function say(msg){if(!st)return;st.textContent=msg;if(timer)clearTimeout(timer);timer=setTimeout(function(){st.textContent='';},2600);}function fallbackCopy(txt){var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(ta);return ok;}[].forEach.call(document.querySelectorAll('[data-copy-key]'),function(btn){btn.addEventListener('click',function(){var key=btn.getAttribute('data-copy-key'),txt=payload[key];if(!txt)return;var label=key==='citation'?'Copied citation':key==='markdown'?'Copied Markdown summary':'Copied BBCode summary';if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){say(label);},function(){say(fallbackCopy(txt)?label:'Copy failed');});}else{say(fallbackCopy(txt)?label:'Copy unavailable');}});});})();</script>`;
+
   // Cross-atlas & external references
   const otherAtlases = otherAtlasLinks(config.atlasId, m.clade, path);
   const alsoCards = otherAtlases
@@ -1452,6 +1647,13 @@ ${m.deepAtlasUrl ? `<a class="btn" href="${esc(m.deepAtlasUrl)}">Deep subclade a
 <a class="btn btn-ghost" href="${esc(m.discoverUrl)}" target="_blank" rel="noopener">FTDNA Discover &nearr;</a>
 <a class="btn btn-ghost" href="${esc(yfullUrl(m.clade))}" target="_blank" rel="noopener">YFull &nearr;</a>
 </div>
+<div class="cite-actions" aria-label="Researcher export tools">
+<button type="button" class="btn-tool" data-copy-key="citation">Copy Citation</button>
+<button type="button" class="btn-tool" data-copy-key="markdown">Copy Markdown</button>
+<button type="button" class="btn-tool" data-copy-key="bbcode">Copy BBCode</button>
+<button type="button" class="btn-tool" id="print-dossier-btn">Print Dossier</button>
+<span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
+</div>
 </header>
 
 <section class="kpis" aria-label="Key metrics" data-kpi-count="${kpis.length}">
@@ -1473,6 +1675,8 @@ ${horizonNotes.map((n) => `<p class="faint" style="margin:.45rem 0 0;">${esc(n)}
 </section>`
     : ''
 }
+
+${researchSection}
 
 ${geoSection}
 
@@ -1527,6 +1731,7 @@ ${alsoCards}
     suitePath: path,
     body,
     jsonLd,
+    extraScript: copyScript,
   });
 }
 
