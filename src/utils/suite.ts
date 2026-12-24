@@ -95,7 +95,7 @@ function lineageSentence(m: CladeCardModel): string {
   return bits.join(' ');
 }
 
-function cardHtml(m: CladeCardModel, current: AtlasId, note: string): string {
+function cardHtml(m: CladeCardModel, current: AtlasId, note: string, hasCompare = false): string {
   const tail = m.path.slice(-6);
   const chain = (p: string[]) => p.map((c) => (c === m.clade ? `<b>${esc(c)}</b>` : esc(c))).join(' <i>&rsaquo;</i> ');
   const maxPct = Math.max(...(m.countries?.rows.map((r) => r.pct) ?? []), 0.0001);
@@ -142,6 +142,7 @@ function cardHtml(m: CladeCardModel, current: AtlasId, note: string): string {
       </div>
       <div class="cc-actions">
         ${m.actions.map((a, i) => `<button type="button" class="${i === 0 ? 'btn-primary' : 'btn-secondary'}" data-cc-act="${i}">${esc(a.label)}</button>`).join('')}
+        ${hasCompare ? `<button type="button" class="btn-secondary" data-cc="compare">Compare MRCA</button>` : ''}
         <a class="btn-secondary" href="./clade/${encodeURIComponent(m.clade)}/">Full clade page</a>
         <button type="button" class="btn-secondary" data-cc="share">Copy link</button>
         <button type="button" class="btn-secondary" data-cc="image">Save as image</button>
@@ -179,6 +180,7 @@ export interface SearchOptions<T extends { clade: string }> {
   getCountries?: () => UniversalSearchCountry[];
   onSelectBurial?: (code: string) => void;
   onSelectCountry?: (country: UniversalSearchCountry) => void;
+  onCompare?: (clade: string) => void;
 }
 
 export interface CladeSearch {
@@ -230,7 +232,7 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
       matches.length > 1
         ? `<div class="lookup-picks" role="group" aria-label="Matching branches">${matches.map((x, i) => `<button type="button" class="lookup-pick-btn ${i === idx ? 'active' : ''}" aria-pressed="${i === idx}" data-i="${i}">${esc(x.clade)} (${o.testersOf(x).toLocaleString()})</button>`).join('')}</div>`
         : '';
-    box.innerHTML = picks + cardHtml(m, o.current, note);
+    box.innerHTML = picks + cardHtml(m, o.current, note, Boolean(o.onCompare));
     box.hidden = false;
     setSuiteClade(m.clade, m.path);
     box.querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) =>
@@ -246,6 +248,10 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
         m.actions[Number(b.dataset.ccAct)].run();
       }),
     );
+    box.querySelector('[data-cc="compare"]')?.addEventListener('click', () => {
+      close();
+      o.onCompare?.(m.clade);
+    });
     box.querySelector('[data-cc="close"]')?.addEventListener('click', () => {
       close();
       input.focus();

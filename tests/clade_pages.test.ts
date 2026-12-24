@@ -8,6 +8,7 @@ import {
   buildResearchGuidance,
   buildStylesheet,
   estimateGenerations,
+  formatCsvCell,
   isSafeCladeName,
   lowercasePreservingAcronyms,
   renderCladePageHtml,
@@ -208,6 +209,111 @@ test('renderIndexPageHtml and renderSitemapXml include all clades and escape XML
   assert.ok(xml.includes('<loc>https://davrock.github.io/ydna-world-atlas/clade/</loc>'));
   assert.ok(xml.includes('<loc>https://davrock.github.io/ydna-world-atlas/clade/R-M222/</loc>'));
   assert.equal((xml.match(/<url>/g) ?? []).length, 5);
+});
+
+test('formatCsvCell applies RFC 4180 quoting and Excel formula-injection neutralization', () => {
+  assert.equal(formatCsvCell('R-M222'), 'R-M222');
+  assert.equal(formatCsvCell(null), '');
+  assert.equal(formatCsvCell('a,b'), '"a,b"');
+  assert.equal(formatCsvCell('say "hi"'), '"say ""hi"""');
+  assert.equal(formatCsvCell('=SUM(A1:A2)'), "'=SUM(A1:A2)");
+  assert.equal(formatCsvCell('+cmd'), "'+cmd");
+  assert.equal(formatCsvCell('-1200'), "'-1200");
+  assert.equal(formatCsvCell('@evil'), "'@evil");
+});
+
+test('directory discovery controls and deep clade-to-MRCA links render cleanly', () => {
+  const parent: CladePageModel = {
+    clade: 'R-DF13',
+    parent: 'R-L21',
+    groupLabel: 'R-L21',
+    groupColor: '#15803d',
+    isMajorClade: true,
+    testers: 50000,
+    testersLabel: 'Men tested',
+    formedMean: -2250,
+    tmrcaMean: -2150,
+    bottleneckYrs: 100,
+    childCount: 8,
+    ancestors: ['A-PR2921', 'R-L21', 'R-DF13'],
+    countries: null,
+    discoverUrl: 'https://discover.familytreedna.com/y-dna/R-DF13/story',
+  };
+  const m222: CladePageModel = {
+    ...parent,
+    clade: 'R-M222',
+    parent: 'R-DF13',
+    isMajorClade: false,
+    isStarburst: true,
+    testers: 15000,
+    formedMean: -2150,
+    tmrcaMean: -400,
+    bottleneckYrs: 1750,
+    childCount: 10,
+    ancestors: ['A-PR2921', 'R-L21', 'R-DF13', 'R-M222'],
+  };
+  const l226: CladePageModel = {
+    ...parent,
+    clade: 'R-L226',
+    parent: 'R-DF13',
+    isMajorClade: false,
+    testers: 3500,
+    formedMean: -1200,
+    tmrcaMean: 400,
+    bottleneckYrs: 1600,
+    childCount: 3,
+    ancestors: ['A-PR2921', 'R-L21', 'R-DF13', 'R-L226'],
+  };
+  const child: CladePageModel = {
+    ...parent,
+    clade: 'R-S588',
+    parent: 'R-M222',
+    isMajorClade: false,
+    testers: 2100,
+    formedMean: -350,
+    tmrcaMean: -150,
+    bottleneckYrs: 200,
+    childCount: 2,
+    ancestors: ['A-PR2921', 'R-L21', 'R-DF13', 'R-M222', 'R-S588'],
+  };
+
+  const pageHtml = renderCladePageHtml({
+    config: testConfig,
+    model: m222,
+    path: m222.ancestors,
+    parentTmrca: parent.tmrcaMean,
+    parentModel: parent,
+    children: [child],
+    siblings: [l226],
+    hasPage: new Set(['R-DF13', 'R-M222', 'R-L226', 'R-S588']),
+    aliases: ['M222'],
+    nearest: null,
+  });
+  assert.ok(pageHtml.includes('href="../../?tab=compare&amp;a=R-M222">Compare MRCA</a>'));
+  assert.ok(pageHtml.includes('href="../../?tab=compare&amp;a=R-M222&amp;b=R-S588"'));
+  assert.ok(pageHtml.includes('href="../../?tab=compare&amp;a=R-M222&amp;b=R-L226"'));
+  assert.ok(pageHtml.includes('class="vs-link"'));
+  assert.ok(pageHtml.includes('class="chip-pair"'));
+
+  const idx = renderIndexPageHtml({
+    config: testConfig,
+    models: [parent, m222, l226, child],
+    aliasMap: new Map([['R-M222', ['M222']]]),
+    directAncientSet: new Set(['R-M222']),
+  });
+  assert.ok(idx.includes('id="clade-sort"'));
+  assert.ok(idx.includes('id="clade-era"'));
+  assert.ok(idx.includes('id="clade-export-csv"'));
+  assert.ok(idx.includes('id="idx-ranked"'));
+  assert.ok(idx.includes('data-trait="starburst"'));
+  assert.ok(idx.includes('data-trait="bottleneck"'));
+  assert.ok(idx.includes('data-trait="ancient"'));
+  assert.ok(idx.includes('data-trait="major"'));
+  assert.ok(idx.includes('data-clade="R-M222"'));
+  assert.ok(idx.includes('data-ancient="1"'));
+  assert.ok(idx.includes('data-starburst="1"'));
+  assert.ok(idx.includes('data-bottleneck="1"'));
+  assert.ok(idx.includes('data-major="1"'));
 });
 
 test('lowercasePreservingAcronyms preserves FTDNA, Big Y, Irish, R1b, R-S1194 while lowercasing generic words', () => {

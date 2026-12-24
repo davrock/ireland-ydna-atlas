@@ -134,6 +134,13 @@ export function esc(s: string): string {
   );
 }
 
+/** RFC 4180 CSV cell formatter with Excel formula-injection neutralization. */
+export function formatCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
 export function escJsonLd(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
@@ -459,6 +466,14 @@ summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.88rem;min-
 .chip{display:inline-flex;align-items:center;gap:.35rem;padding:.24rem .6rem;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);font-size:.84rem;text-decoration:none}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
 .chip span{color:var(--ink-faint);font-variant-numeric:tabular-nums;font-size:.78rem}
+.chip-pair{display:inline-flex;align-items:stretch;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);overflow:hidden}
+.chip-pair:hover{border-color:var(--accent)}
+.chip-pair a{display:inline-flex;align-items:center;gap:.32rem;padding:.24rem .55rem;color:var(--ink);font-size:.84rem;text-decoration:none}
+.chip-pair a:hover{color:var(--accent);background:var(--accent-soft)}
+.chip-pair a span{color:var(--ink-faint);font-variant-numeric:tabular-nums;font-size:.78rem}
+.chip-pair .chip-vs{padding:.24rem .48rem;border-left:1px solid var(--border);color:var(--accent);font-size:.74rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+.vs-link{display:inline-flex;align-items:center;justify-content:center;padding:.12rem .42rem;border-radius:6px;border:1px solid var(--border);background:var(--surface-alt);color:var(--accent);font-size:.75rem;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:.02em}
+.vs-link:hover{border-color:var(--accent);background:var(--accent-soft)}
 .burial-list,.proj-list{list-style:none;margin:.5rem 0 0;padding:0}
 .burial-list li,.proj-list li{padding:.65rem 0;border-bottom:1px solid var(--border)}
 .burial-list li:last-child,.proj-list li:last-child{border-bottom:none}
@@ -470,8 +485,27 @@ summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.88rem;min-
 .also-card:hover{border-color:var(--accent)}
 .also-card strong{display:block;color:var(--accent);font-size:.94rem}
 .also-card span{display:block;font-size:.82rem;color:var(--ink-muted);margin-top:.12rem}
-.idx-controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:1rem 0}
-.idx-controls input[type="search"]{flex:1 1 260px;max-width:480px;min-height:44px;padding:.5rem .9rem;border:2px solid var(--accent);border-radius:9px;background:var(--surface);color:var(--ink);font:500 .98rem var(--font-sans)}
+.idx-controls{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;margin:1rem 0 .65rem}
+.idx-controls input[type="search"]{flex:1 1 240px;max-width:420px;min-height:42px;padding:.45rem .85rem;border:2px solid var(--accent);border-radius:9px;background:var(--surface);color:var(--ink);font:500 .95rem var(--font-sans)}
+.idx-controls select{min-height:42px;padding:.4rem .65rem;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);color:var(--ink);font:500 .88rem var(--font-sans);cursor:pointer}
+.idx-controls select:focus-visible,.idx-controls input[type="search"]:focus-visible,.trait-btn:focus-visible,.vs-link:focus-visible,.chip-pair a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.idx-traits{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .75rem;align-items:center}
+.trait-btn{min-height:32px;padding:.22rem .72rem;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-muted);font:600 .8rem/1.2 var(--font-sans);cursor:pointer}
+.trait-btn:hover{border-color:var(--accent);color:var(--accent)}
+.trait-btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.idx-jump-wrap{margin-top:.35rem}
+.idx-jump-wrap[hidden],.idx-ranked[hidden]{display:none}
+.idx-ranked{margin:1.25rem 0}
+.ranked-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.ranked-card{display:flex;align-items:center;gap:.65rem;padding:.55rem .72rem;border:1px solid var(--border);border-radius:9px;background:var(--surface);text-decoration:none;color:var(--ink);min-width:0}
+.ranked-card:hover{border-color:var(--accent);background:var(--accent-soft)}
+.rank-num{flex:none;min-width:2.3rem;text-align:center;font:700 .78rem var(--font-mono);color:var(--ink-faint);background:var(--surface-alt);border-radius:6px;padding:.2rem .35rem;font-variant-numeric:tabular-nums}
+.ranked-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:.12rem}
+.ranked-top{display:flex;align-items:baseline;gap:.45rem;min-width:0}
+.ranked-top strong{color:var(--accent);font-family:var(--font-mono);font-size:.9rem;overflow-wrap:anywhere}
+.ranked-sub{font-size:.78rem;color:var(--ink-muted);line-height:1.3;overflow-wrap:anywhere}
+.metric-pill{flex:none;padding:.2rem .52rem;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:700 .76rem var(--font-sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+.idx-empty{padding:1.25rem;border:1px dashed var(--border-strong);border-radius:10px;background:var(--surface-alt);color:var(--ink-muted);text-align:center;font-size:.94rem}
 .idx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:.42rem;list-style:none;margin:.5rem 0 0;padding:0}
 .idx-grid a{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem;padding:.36rem .58rem;border:1px solid var(--border);border-radius:7px;background:var(--surface);text-decoration:none;color:var(--ink);font-size:.86rem}
 .idx-grid a:hover{border-color:var(--accent);background:var(--accent-soft)}
@@ -489,6 +523,9 @@ footer a{color:var(--accent)}
   .panel{padding:.95rem}
   .actions .btn{flex:1 1 46%}
   .cite-actions .btn-tool{flex:1 1 45%}
+  .idx-controls input[type="search"]{flex:1 1 100%;max-width:none}
+  .idx-controls select{flex:1 1 46%;min-width:0}
+  .ranked-grid{grid-template-columns:minmax(0,1fr)}
   .bar-cell{width:24%;min-width:72px}
   .kpis,.kpis[data-kpi-count]{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpis[data-kpi-count="5"] .kpi:last-child,.kpis[data-kpi-count="7"] .kpi:last-child{grid-column:1 / -1}
@@ -498,7 +535,7 @@ footer a{color:var(--accent)}
   :root,html[data-theme="dusk"],html[data-theme="light"]{color-scheme:light;--bg:#ffffff;--surface:#ffffff;--surface-alt:#f6f6f4;--border:#cbd5e1;--border-strong:#94a3b8;--ink:#0f172a;--ink-muted:#334155;--ink-faint:#475569;--accent:${accentL};--accent-soft:${softL};--warn-bg:#fef3c7;--warn-fg:#92400e;--warn-line:#f59e0b;--mm-ocean:#edf3f8;--mm-land:#e5e2d9;--mm-border:#cbd5e1;--ok-bg:#dcfce7;--ok-fg:#166534}
   body{background:#fff;color:#0f172a;font-size:10pt;line-height:1.4}
   a{color:#0f172a;text-decoration:none}
-  .suite-bar,.crumbs,.actions,.cite-actions,.also-grid,[aria-labelledby="sec-also"],details summary,footer{display:none!important}
+  .suite-bar,.crumbs,.actions,.cite-actions,.idx-controls,.idx-traits,.vs-link,.chip-vs,.also-grid,[aria-labelledby="sec-also"],details summary,footer{display:none!important}
   .wrap{max-width:100%;padding:0}
   .hero{padding:0 0 .5rem}
   h1{font-size:18pt;margin:0 0 .2rem}
@@ -1515,6 +1552,7 @@ ${calloutsHtml}
 <td class="num">${c.testers.toLocaleString('en')}</td>
 <td class="num">${esc(fmtYear(c.tmrcaMean))}</td>
 <td class="num">${c.childCount.toLocaleString('en')}</td>
+<td class="num"><a class="vs-link" href="../../?tab=compare&amp;a=${encodeURIComponent(m.clade)}&amp;b=${encodeURIComponent(c.clade)}" title="Compare ${esc(m.clade)} vs ${esc(c.clade)} MRCA">vs</a></td>
 </tr>`;
     };
     const visible = children.slice(0, 24);
@@ -1522,7 +1560,7 @@ ${calloutsHtml}
     childrenSection = `<section class="panel" aria-labelledby="sec-kids">
 <div class="panel-head"><h2 id="sec-kids">Direct sub-branches (${children.length})</h2><span class="faint">Sorted by tester count</span></div>
 <div class="scroll-x"><table>
-<thead><tr><th>Branch</th><th aria-hidden="true"></th><th class="num">Tested</th><th class="num">TMRCA</th><th class="num">Sub-branches</th></tr></thead>
+<thead><tr><th>Branch</th><th aria-hidden="true"></th><th class="num">Tested</th><th class="num">TMRCA</th><th class="num">Sub-branches</th><th class="num">Compare</th></tr></thead>
 <tbody>${visible.map(renderChildRow).join('')}</tbody>
 </table></div>
 ${
@@ -1538,7 +1576,10 @@ ${
     siblings.length > 0 && m.parent
       ? `<div id="sec-siblings" style="margin-top:1rem;"><h3 class="muted">Other branches under ${cladeLink(m.parent, hasPage)}</h3><div class="chips">${siblings
           .slice(0, 8)
-          .map((s) => `<a class="chip" href="${cladeHref(s.clade)}">${esc(s.clade)}<span>${fmtCompact(s.testers)}</span></a>`)
+          .map(
+            (s) =>
+              `<span class="chip-pair"><a href="${cladeHref(s.clade)}">${esc(s.clade)}<span>${fmtCompact(s.testers)}</span></a><a class="chip-vs" href="../../?tab=compare&amp;a=${encodeURIComponent(m.clade)}&amp;b=${encodeURIComponent(s.clade)}" title="Compare ${esc(m.clade)} vs ${esc(s.clade)} MRCA" aria-label="Compare ${esc(m.clade)} vs ${esc(s.clade)}">vs</a></span>`,
+          )
           .join('')}</div></div>`
       : '';
 
@@ -1642,6 +1683,7 @@ ${aliases.length ? `<p class="aliases">Also known as: ${aliases.map((a) => `<cod
 ${gapCaution}
 <div class="actions">
 <a class="btn btn-primary" href="../../?clade=${encodeURIComponent(m.clade)}">Open in interactive atlas</a>
+<a class="btn" href="../../?tab=compare&amp;a=${encodeURIComponent(m.clade)}">Compare MRCA</a>
 ${m.extraAction ? `<a class="btn" href="${esc(m.extraAction.href)}">${esc(m.extraAction.label)}</a>` : ''}
 ${m.deepAtlasUrl ? `<a class="btn" href="${esc(m.deepAtlasUrl)}">Deep subclade atlas &rarr;</a>` : ''}
 <a class="btn btn-ghost" href="${esc(m.discoverUrl)}" target="_blank" rel="noopener">FTDNA Discover &nearr;</a>
@@ -1739,8 +1781,9 @@ export function renderIndexPageHtml(args: {
   config: AtlasPageConfig;
   models: CladePageModel[];
   aliasMap: Map<string, string[]>;
+  directAncientSet?: Set<string>;
 }): string {
-  const { config, models, aliasMap } = args;
+  const { config, models, aliasMap, directAncientSet = new Set<string>() } = args;
   const groups = new Map<string, { id: string; title: string; subtitle?: string; items: CladePageModel[]; sortTesters: number }>();
 
   if (config.groupBy === 'majorClade') {
@@ -1777,6 +1820,24 @@ export function renderIndexPageHtml(args: {
     g.items.sort((a, b) => a.clade.localeCompare(b.clade, 'en', { numeric: true }));
   }
 
+  const eraOrder = [
+    'Ice Age & Paleolithic',
+    'Mesolithic',
+    'Neolithic & Steppe',
+    'Bell Beaker & Early Bronze',
+    'Later Bronze Age',
+    'Iron Age & Roman',
+    'Early Medieval',
+    'Medieval & Later',
+    'Undated',
+  ];
+  const presentEras = new Set(models.map((m) => classifyEra(m.tmrcaMean ?? m.formedMean)));
+  const eraOptionsHtml = eraOrder
+    .filter((e) => presentEras.has(e))
+    .map((e) => `<option value="${esc(e)}">${esc(e)}</option>`)
+    .join('');
+  const hasMajorBranches = models.some((m) => m.isMajorClade);
+
   const jumpChips = orderedGroups
     .map((g) => `<a class="chip" href="#${esc(g.id)}">${esc(g.title.replace(/^Haplogroup /, ''))}<span>${g.items.length}</span></a>`)
     .join('');
@@ -1788,9 +1849,18 @@ export function renderIndexPageHtml(args: {
 <ul class="idx-grid">${g.items
         .map((m) => {
           const al = aliasMap.get(m.clade) ?? [];
-          const q = [m.clade, m.subtitle ?? '', ...al].join(' ').toLowerCase();
+          const era = classifyEra(m.tmrcaMean ?? m.formedMean);
+          const gap =
+            m.bottleneckYrs ?? (m.formedMean !== null && m.tmrcaMean !== null ? Math.max(0, m.tmrcaMean - m.formedMean) : null);
+          const q = [m.clade, m.subtitle ?? '', ...al, m.groupLabel, era].join(' ').toLowerCase();
+          const tmrcaVal = m.tmrcaMean !== null && Number.isFinite(m.tmrcaMean) ? String(Math.round(m.tmrcaMean)) : '';
+          const formedVal = m.formedMean !== null && Number.isFinite(m.formedMean) ? String(Math.round(m.formedMean)) : '';
+          const gapVal = gap !== null && Number.isFinite(gap) ? String(Math.round(gap)) : '';
           const tmrcaLbl = m.tmrcaMean !== null && Number.isFinite(m.tmrcaMean) ? fmtYearShort(m.tmrcaMean) : 'undated';
-          return `<li data-q="${esc(q)}"><a href="./${encodeURIComponent(m.clade)}/"><strong>${esc(m.clade)}</strong><span>${fmtCompact(m.testers)} &middot; ${esc(tmrcaLbl)}</span></a></li>`;
+          const isStar = m.isStarburst || m.childCount >= 5 ? '1' : '0';
+          const isBot = m.isBottleneck || (gap ?? 0) >= 1500 ? '1' : '0';
+          const isAnc = directAncientSet.has(m.clade) ? '1' : '0';
+          return `<li data-clade="${esc(m.clade)}" data-q="${esc(q)}" data-testers="${m.testers}" data-tmrca="${tmrcaVal}" data-formed="${formedVal}" data-gap="${gapVal}" data-kids="${m.childCount}" data-era="${esc(era)}" data-group="${esc(m.groupLabel)}" data-major="${m.isMajorClade ? '1' : '0'}" data-starburst="${isStar}" data-bottleneck="${isBot}" data-ancient="${isAnc}"><a href="./${encodeURIComponent(m.clade)}/"><strong>${esc(m.clade)}</strong><span>${fmtCompact(m.testers)} &middot; ${esc(tmrcaLbl)}</span></a></li>`;
         })
         .join('')}</ul>
 </section>`,
@@ -1802,22 +1872,163 @@ export function renderIndexPageHtml(args: {
 </nav>
 <header class="hero">
 <h1>${esc(config.atlasTitle)} — All ${models.length.toLocaleString('en')} Subclades</h1>
-<p class="lead">Every branch in this atlas dataset has its own static page with an age &amp; bottleneck timeline, geographic distribution, lineage ladder, direct sub-branches, and closest published ancient DNA burials.</p>
+<p class="lead">Every branch in this atlas dataset has its own static page with an age &amp; bottleneck timeline, local phylogeny mini-tree, ancient DNA mini-map, geographic breakdown, and citation tools.</p>
 <div class="idx-controls">
-<input id="clade-filter" type="search" placeholder="Filter by SNP or alias (e.g. R-M222, S116, DF13)…" aria-label="Filter subclades">
-<span id="filter-count" class="faint">${models.length.toLocaleString('en')} branches</span>
+<input id="clade-filter" type="search" placeholder="Filter SNP, alias, group, or era…" aria-label="Filter subclades">
+<select id="clade-sort" aria-label="Sort subclades">
+<option value="grouped">Grouped A–Z</option>
+<option value="testers">Most Testers</option>
+<option value="oldest">Oldest TMRCA</option>
+<option value="youngest">Youngest TMRCA</option>
+<option value="starbursts">Most Sub-branches</option>
+<option value="bottlenecks">Longest Bottlenecks</option>
+</select>
+<select id="clade-era" aria-label="Filter by historical era">
+<option value="">All Eras</option>
+${eraOptionsHtml}
+</select>
+<button type="button" id="clade-export-csv" class="btn-tool">Export CSV</button>
+<span id="filter-count" class="faint" role="status" aria-live="polite">${models.length.toLocaleString('en')} branches</span>
 </div>
-<div class="chips" aria-label="Jump to group">${jumpChips}</div>
+<div class="idx-traits" role="group" aria-label="Filter by branch trait">
+<button type="button" class="trait-btn" data-trait="" aria-pressed="true">All</button>
+${hasMajorBranches ? '<button type="button" class="trait-btn" data-trait="major" aria-pressed="false">Major Branches</button>' : ''}
+<button type="button" class="trait-btn" data-trait="starburst" aria-pressed="false">Starbursts</button>
+<button type="button" class="trait-btn" data-trait="bottleneck" aria-pressed="false">Deep Bottlenecks</button>
+<button type="button" class="trait-btn" data-trait="ancient" aria-pressed="false">Has Ancient DNA</button>
+</div>
+<div class="idx-jump-wrap" id="idx-jump-wrap"><div class="chips" aria-label="Jump to group">${jumpChips}</div></div>
 </header>
+<section id="idx-ranked" class="idx-ranked" aria-live="polite" hidden><ol id="idx-ranked-list" class="ranked-grid"></ol></section>
+<div id="idx-empty" class="idx-empty" hidden>No subclades match your current filter. Clear search or switch trait/era filters to view all branches.</div>
 ${sectionsHtml}`;
 
   const extraScript = `<script>
-(function(){var i=document.getElementById('clade-filter'),c=document.getElementById('filter-count');if(!i)return;
-var gs=[].slice.call(document.querySelectorAll('.idx-group'));
-i.addEventListener('input',function(){var q=i.value.trim().toLowerCase(),tot=0;
-gs.forEach(function(g){var vis=0;[].forEach.call(g.querySelectorAll('li[data-q]'),function(li){
-var ok=!q||li.getAttribute('data-q').indexOf(q)!==-1;li.hidden=!ok;if(ok){vis++;tot++;}});g.hidden=vis===0;});
-if(c)c.textContent=tot.toLocaleString('en')+' branch'+(tot===1?'':'es');});})();
+(function(){
+var fIn=document.getElementById('clade-filter'),sSel=document.getElementById('clade-sort'),eSel=document.getElementById('clade-era'),cnt=document.getElementById('filter-count'),expBtn=document.getElementById('clade-export-csv'),jumpWrap=document.getElementById('idx-jump-wrap'),rankedSec=document.getElementById('idx-ranked'),rankedList=document.getElementById('idx-ranked-list'),emptyEl=document.getElementById('idx-empty');
+if(!fIn||!sSel||!eSel)return;
+var groups=[].slice.call(document.querySelectorAll('.idx-group'));
+var items=[].slice.call(document.querySelectorAll('.idx-grid li[data-clade]'));
+var traitBtns=[].slice.call(document.querySelectorAll('.trait-btn'));
+var activeTrait='';
+var atlasId=${escJsonLd(config.atlasId)};
+var siteBase=${escJsonLd(`${config.siteUrl}/clade/`)};
+function fmtY(v){if(v==='')return 'undated';var n=Number(v);if(!isFinite(n))return 'undated';var a=Math.abs(n);if(a>=10000)return (a/1000).toFixed(a%1000===0?0:1)+'k '+(n<0?'BCE':'CE');return a.toLocaleString('en')+' '+(n<0?'BCE':'CE');}
+function fmtN(n){if(n>=1000000)return (n/1000000).toFixed(n>=10000000?0:1)+'M';if(n>=10000)return (n/1000).toFixed(n>=100000?0:1)+'k';return n.toLocaleString('en');}
+function csvCell(v){var s=v===null||v===undefined?'':String(v);if(/^[=+\\-@\\t\\r]/.test(s))s="'"+s;return /[",\\r\\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function numOrNull(s){if(s==='')return null;var n=Number(s);return isFinite(n)?n:null;}
+function matchTrait(li){if(!activeTrait)return true;return li.getAttribute('data-'+activeTrait)==='1';}
+function sortItems(arr,mode){
+  return arr.slice().sort(function(a,b){
+    var ta=numOrNull(a.getAttribute('data-tmrca')),tb=numOrNull(b.getAttribute('data-tmrca'));
+    var ga=numOrNull(a.getAttribute('data-gap')),gb=numOrNull(b.getAttribute('data-gap'));
+    if(mode==='testers')return Number(b.getAttribute('data-testers'))-Number(a.getAttribute('data-testers'))||a.getAttribute('data-clade').localeCompare(b.getAttribute('data-clade'));
+    if(mode==='oldest'){if(ta===null&&tb===null)return 0;if(ta===null)return 1;if(tb===null)return -1;return ta-tb;}
+    if(mode==='youngest'){if(ta===null&&tb===null)return 0;if(ta===null)return 1;if(tb===null)return -1;return tb-ta;}
+    if(mode==='starbursts')return Number(b.getAttribute('data-kids'))-Number(a.getAttribute('data-kids'))||Number(b.getAttribute('data-testers'))-Number(a.getAttribute('data-testers'));
+    if(mode==='bottlenecks'){if(ga===null&&gb===null)return 0;if(ga===null)return 1;if(gb===null)return -1;return gb-ga;}
+    return 0;
+  });
+}
+function metricFor(li,mode){
+  if(mode==='testers')return fmtN(Number(li.getAttribute('data-testers')))+' tested';
+  if(mode==='oldest'||mode==='youngest')return fmtY(li.getAttribute('data-tmrca'));
+  if(mode==='starbursts')return li.getAttribute('data-kids')+' branches';
+  if(mode==='bottlenecks'){var g=li.getAttribute('data-gap');return g!==''?Number(g).toLocaleString('en')+' yr gap':'—';}
+  return '';
+}
+var lastVisible=[];
+function updateUrl(){
+  try{
+    var p=new URLSearchParams();
+    if(fIn.value.trim())p.set('q',fIn.value.trim());
+    if(sSel.value&&sSel.value!=='grouped')p.set('sort',sSel.value);
+    if(eSel.value)p.set('era',eSel.value);
+    if(activeTrait)p.set('trait',activeTrait);
+    var qs=p.toString();
+    history.replaceState(null,'',location.pathname+(qs?'?'+qs:''));
+  }catch(e){}
+}
+function apply(){
+  var q=fIn.value.trim().toLowerCase(),era=eSel.value,mode=sSel.value;
+  var vis=[];
+  items.forEach(function(li){
+    var ok=(!q||li.getAttribute('data-q').indexOf(q)!==-1)&&(!era||li.getAttribute('data-era')===era)&&matchTrait(li);
+    li.hidden=!ok;
+    if(ok)vis.push(li);
+  });
+  if(mode==='grouped'){
+    lastVisible=vis;
+    if(rankedSec)rankedSec.hidden=true;
+    if(jumpWrap)jumpWrap.hidden=vis.length===0;
+    groups.forEach(function(g){var any=!!g.querySelector('li[data-clade]:not([hidden])');g.hidden=!any;});
+  }else{
+    var sorted=sortItems(vis,mode);
+    lastVisible=sorted;
+    groups.forEach(function(g){g.hidden=true;});
+    if(jumpWrap)jumpWrap.hidden=true;
+    if(rankedList){
+      rankedList.textContent='';
+      var frag=document.createDocumentFragment();
+      sorted.forEach(function(li,idx){
+        var clade=li.getAttribute('data-clade'),grp=li.getAttribute('data-group'),t=Number(li.getAttribute('data-testers')),y=li.getAttribute('data-tmrca');
+        var itemEl=document.createElement('li');
+        var a=document.createElement('a');a.className='ranked-card';a.href='./'+encodeURIComponent(clade)+'/';
+        var rn=document.createElement('span');rn.className='rank-num';rn.textContent='#'+(idx+1);
+        var bd=document.createElement('span');bd.className='ranked-body';
+        var top=document.createElement('span');top.className='ranked-top';
+        var st=document.createElement('strong');st.textContent=clade;top.appendChild(st);
+        var sub=document.createElement('span');sub.className='ranked-sub';sub.textContent=grp+' · '+fmtN(t)+' tested · '+fmtY(y);
+        bd.appendChild(top);bd.appendChild(sub);
+        var mp=document.createElement('span');mp.className='metric-pill';mp.textContent=metricFor(li,mode);
+        a.appendChild(rn);a.appendChild(bd);a.appendChild(mp);itemEl.appendChild(a);frag.appendChild(itemEl);
+      });
+      rankedList.appendChild(frag);
+    }
+    if(rankedSec)rankedSec.hidden=vis.length===0;
+  }
+  if(emptyEl)emptyEl.hidden=vis.length>0;
+  if(cnt)cnt.textContent=vis.length.toLocaleString('en')+' branch'+(vis.length===1?'':'es');
+  updateUrl();
+}
+function restore(){
+  try{
+    var p=new URLSearchParams(location.search);
+    if(p.get('q'))fIn.value=p.get('q');
+    var s=p.get('sort');if(s&&sSel.querySelector('option[value="'+s+'"]'))sSel.value=s;
+    var er=p.get('era');if(er&&eSel.querySelector('option[value="'+er+'"]'))eSel.value=er;
+    var tr=p.get('trait')||'';
+    if(tr&&traitBtns.some(function(b){return b.getAttribute('data-trait')===tr;})){
+      activeTrait=tr;
+      traitBtns.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-trait')===tr?'true':'false');});
+    }
+  }catch(e){}
+}
+fIn.addEventListener('input',apply);
+sSel.addEventListener('change',apply);
+eSel.addEventListener('change',apply);
+traitBtns.forEach(function(b){
+  b.addEventListener('click',function(){
+    activeTrait=b.getAttribute('data-trait')||'';
+    traitBtns.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
+    apply();
+  });
+});
+if(expBtn){
+  expBtn.addEventListener('click',function(){
+    var header=['clade','group','testers','tmrca_mean','formed_mean','bottleneck_yrs','child_count','era','url'];
+    var rows=[header.join(',')];
+    lastVisible.forEach(function(li){
+      var c=li.getAttribute('data-clade');
+      rows.push([c,li.getAttribute('data-group'),li.getAttribute('data-testers'),li.getAttribute('data-tmrca'),li.getAttribute('data-formed'),li.getAttribute('data-gap'),li.getAttribute('data-kids'),li.getAttribute('data-era'),siteBase+encodeURIComponent(c)+'/'].map(csvCell).join(','));
+    });
+    var blob=new Blob([rows.join('\\n')+'\\n'],{type:'text/csv;charset=utf-8;'});
+    var u=URL.createObjectURL(blob);var a=document.createElement('a');a.href=u;a.download=atlasId+'-subclades-filtered.csv';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u);},2000);
+  });
+}
+restore();
+apply();
+})();
 </script>`;
 
   return renderShell({
@@ -1891,6 +2102,7 @@ export function generateAtlasCladePages<T extends CladeAncientSample>(args: {
   mkdirSync(cladeRoot, { recursive: true });
   writeFileSync(`${cladeRoot}/clade.css`, buildStylesheet(config));
 
+  const directAncientSet = new Set<string>();
   for (const m of sorted) {
     const path = fullPaths.get(m.clade) ?? [m.clade];
     const parentModel = m.parent ? (byClade.get(m.parent) ?? null) : null;
@@ -1898,6 +2110,7 @@ export function generateAtlasCladePages<T extends CladeAncientSample>(args: {
     const children = childrenByParent.get(m.clade) ?? [];
     const siblings = m.parent ? (childrenByParent.get(m.parent) ?? []).filter((s) => s.clade !== m.clade) : [];
     const nearest = burialIndex.nearest(path, 8);
+    if (nearest && nearest.shared === m.clade) directAncientSet.add(m.clade);
     const aliases = aliasMap.get(m.clade) ?? [];
     const dir = `${cladeRoot}/${m.clade}`;
     mkdirSync(dir, { recursive: true });
@@ -1907,7 +2120,7 @@ export function generateAtlasCladePages<T extends CladeAncientSample>(args: {
     );
   }
 
-  writeFileSync(`${cladeRoot}/index.html`, renderIndexPageHtml({ config, models: sorted, aliasMap }));
+  writeFileSync(`${cladeRoot}/index.html`, renderIndexPageHtml({ config, models: sorted, aliasMap, directAncientSet }));
   const sitemapXml = renderSitemapXml(
     config,
     sorted.map((m) => m.clade),

@@ -11,6 +11,7 @@ import {
   computeMrcaDivergence,
   matchClades,
   orientRootFirst,
+  selectDefaultPartner,
   type AtlasId,
   type LineageSample,
 } from './lineage';
@@ -640,7 +641,7 @@ export function initMrcaCalculator(cfg: MrcaCompareConfig): MrcaCompareControlle
   return {
     setPair(a: string, b: string, pushUrl = false) {
       currentRawA = a || cfg.defaultA;
-      currentRawB = b || cfg.defaultB;
+      currentRawB = b || selectDefaultPartner(currentRawA, cfg.defaultA, cfg.defaultB);
       inputA.value = currentRawA;
       inputB.value = currentRawB;
       suggestA.innerHTML = '';

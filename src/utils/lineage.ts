@@ -230,6 +230,13 @@ export function matchClades<T extends { clade: string }>(all: T[], query: string
   return [...exact, ...prefix].slice(0, limit);
 }
 
+/** Pick a non-identical default partner for MRCA comparison when only Clade A is provided. */
+export function selectDefaultPartner(cladeA: string, defaultA: string, defaultB: string): string {
+  const cleanA = cladeA.trim().toLowerCase();
+  if (cleanA && cleanA === defaultB.trim().toLowerCase()) return defaultA;
+  return defaultB;
+}
+
 export interface UniversalSearchBurial {
   code: string;
   name: string;

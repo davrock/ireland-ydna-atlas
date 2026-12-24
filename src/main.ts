@@ -470,6 +470,11 @@ function initSearch(): CladeSearch {
       switchTab('heatmap');
       document.getElementById('panel-heatmap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
+    onCompare: (clade) => {
+      switchTab('compare');
+      compareCtrl?.setPair(clade, '', true);
+      document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
     model: (c) => {
       const path = paths.get(c.clade) ?? [c.clade];
       return {
@@ -611,7 +616,7 @@ async function init(): Promise<void> {
     search?.close();
     if (st.tab === 'compare' && (st.a || st.b) && compareCtrl) {
       const cur = compareCtrl.getPair();
-      compareCtrl.setPair(st.a || cur.a, st.b || cur.b, false);
+      compareCtrl.setPair(st.a || cur.a, st.b ?? '', false);
     }
     if (st.clade && st.tab === 'tree') {
       treeClade = st.clade;

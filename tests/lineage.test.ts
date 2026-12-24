@@ -9,6 +9,7 @@ import {
   matchUniversalSearch,
   orientRootFirst,
   parseUrlState,
+  selectDefaultPartner,
 } from '../src/utils/lineage.ts';
 import { resolveSnpAlias } from '../src/utils/editorialAtlas.ts';
 
@@ -164,4 +165,10 @@ test('matchUniversalSearch ranks clades, aliases, ancient burial IDs/sites/cultu
   // Country
   const byCountry = matchUniversalSearch('Netherlands', clades, burials, countries);
   assert.equal(byCountry.countries[0]?.country, 'Netherlands');
+});
+
+test('selectDefaultPartner avoids self-comparison when Clade A matches defaultB', () => {
+  assert.equal(selectDefaultPartner('R-M222', 'R-M343', 'R-M420'), 'R-M420');
+  assert.equal(selectDefaultPartner('R-M420', 'R-M343', 'R-M420'), 'R-M343');
+  assert.equal(selectDefaultPartner('r-m420', 'R-M343', 'R-M420'), 'R-M343');
 });
