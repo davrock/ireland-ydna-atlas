@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   buildBurialIndex,
   buildFullPaths,
+  buildStylesheet,
   isSafeCladeName,
+  lowercasePreservingAcronyms,
   renderCladePageHtml,
   renderIndexPageHtml,
   renderSitemapXml,
@@ -139,8 +141,11 @@ test('renderCladePageHtml renders SVG visuals, escapes HTML, encodes canonical U
       ],
     },
   });
-  assert.ok(html.includes('<svg viewBox="0 0 680 128"'));
-  assert.ok(html.includes('<svg viewBox="0 0 680 64"'));
+  assert.ok(html.includes('<svg viewBox="0 0 840 148"'));
+  assert.ok(html.includes('<svg viewBox="0 0 840 68"'));
+  const nowMatch = /<text x="([^"]+)" y="[^"]+" text-anchor="end"[^>]*>Now<\/text>/.exec(html);
+  assert.ok(nowMatch, 'expected right-aligned Now tick label on !extendToPresent timeline');
+  assert.ok(Number(nowMatch[1]) <= 836, `Now label x=${nowMatch[1]} should stay within 840 viewBox`);
   assert.ok(html.includes('rel="canonical" href="https://davrock.github.io/ydna-world-atlas/clade/E-Y109169.1/"'));
   assert.ok(html.includes('application/ld+json'));
   assert.ok(!html.includes('<script>alert(1)</script>'));
@@ -197,4 +202,120 @@ test('renderIndexPageHtml and renderSitemapXml include all clades and escape XML
   assert.ok(xml.includes('<loc>https://davrock.github.io/ydna-world-atlas/clade/</loc>'));
   assert.ok(xml.includes('<loc>https://davrock.github.io/ydna-world-atlas/clade/R-M222/</loc>'));
   assert.equal((xml.match(/<url>/g) ?? []).length, 5);
+});
+
+test('lowercasePreservingAcronyms preserves FTDNA, Big Y, Irish, R1b, R-S1194 while lowercasing generic words', () => {
+  assert.equal(lowercasePreservingAcronyms('Men tested (FTDNA)'), 'men tested (FTDNA)');
+  assert.equal(lowercasePreservingAcronyms('Global Big Y testers'), 'global Big Y testers');
+  assert.equal(lowercasePreservingAcronyms('Irish-line testers (FTDNA)'), 'Irish-line testers (FTDNA)');
+  assert.equal(lowercasePreservingAcronyms('Share of R1b testers'), 'share of R1b testers');
+  assert.equal(lowercasePreservingAcronyms('Share of R-S1194'), 'share of R-S1194');
+  assert.equal(lowercasePreservingAcronyms('Share of global testers'), 'share of global testers');
+  assert.equal(lowercasePreservingAcronyms('Share of Irish testers'), 'share of Irish testers');
+});
+
+test('close Formed/TMRCA pair avoids overlap, aligns Present baseline, renders horizon legend, folds shareStat, and includes Dusk toggle', () => {
+  const closeModel: CladePageModel = {
+    clade: 'R-S5153',
+    parent: 'R-L21',
+    title: 'R-S5153',
+    subtitle: 'Within R-L21',
+    groupLabel: 'R-L21',
+    groupColor: '#1d4ed8',
+    majorClade: 'R-L21',
+    testers: 5626,
+    testersLabel: 'Men tested (FTDNA)',
+    shareStat: { value: '0.77%', label: 'Share of global testers' },
+    formedMean: -1173,
+    tmrcaMean: -1047,
+    tmrcaOldest: -1350,
+    tmrcaYoungest: -780,
+    bottleneckYrs: 126,
+    variantsCount: 3,
+    childCount: 14,
+    ancestors: ['A-PR2921', 'R-L21', 'R-S5153'],
+    countries: null,
+    discoverUrl: 'https://discover.familytreedna.com/y-dna/R-S5153/story',
+  };
+  const html = renderCladePageHtml({
+    config: testConfig,
+    model: closeModel,
+    path: closeModel.ancestors,
+    parentTmrca: -2200,
+    children: [],
+    siblings: [],
+    hasPage: new Set(['A-PR2921', 'R-L21', 'R-S5153']),
+    aliases: ['S5153'],
+    nearest: null,
+  });
+
+  // Acronym & proper-noun casing preserved in meta description & lead prose
+  assert.ok(html.includes('5,626 men tested (FTDNA)'));
+  assert.ok(!html.includes('(ftdna)'));
+  assert.ok(html.includes('0.77% share of global testers'));
+
+  // Timeline SVG staggered labels + unified y="130" baseline for Present & axis dates
+  assert.ok(html.includes('<svg viewBox="0 0 840 148"'));
+  assert.match(html, /<text x="[^"]+" y="20"[^>]*>Formed /);
+  assert.match(html, /<text x="[^"]+" y="44"[^>]*>TMRCA /);
+  assert.match(html, /<text x="[^"]+" y="130" text-anchor="end"[^>]*>Present<\/text>/);
+  assert.match(html, /<text x="36" y="130" text-anchor="start"/);
+  assert.match(html, /<text x="420\.0" y="130" text-anchor="middle"/);
+
+  // Horizon legend rendered below SVG
+  assert.ok(html.includes('class="horizon-legend"'));
+  assert.ok(html.includes('LBA Collapse'));
+  assert.ok(html.includes('Roman Warm'));
+
+  // shareStat folded into primary Testers KPI card -> 6 KPIs total
+  assert.ok(html.includes('data-kpi-count="6"'));
+  assert.ok(html.includes('<div class="kpi-sub">0.77% share of global testers</div>'));
+
+  // Theme toggle & FOUC init synced with ydna-atlas-theme
+  assert.ok(html.includes('id="theme-toggle-btn"'));
+  assert.ok(html.includes("localStorage.getItem('ydna-atlas-theme')"));
+  assert.ok(html.includes("localStorage.setItem('ydna-atlas-theme',next)"));
+
+  // Stylesheet has full-width SVG, balanced KPI rules, and Dusk tokens
+  const css = buildStylesheet(testConfig);
+  assert.ok(!css.includes('max-width:680px'));
+  assert.ok(css.includes('max-width:100%'));
+  assert.ok(css.includes('html[data-theme="dusk"]'));
+  assert.ok(css.includes('.kpis[data-kpi-count="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}'));
+  assert.ok(css.includes('.kpis[data-kpi-count="7"]{grid-template-columns:repeat(7,minmax(0,1fr))}'));
+  assert.ok(css.includes('.kpis[data-kpi-count="5"] .kpi:last-child,.kpis[data-kpi-count="7"] .kpi:last-child{grid-column:1 / -1}'));
+});
+
+test('close Formed/TMRCA pair near right edge clamps cleanly without exceeding viewBox', () => {
+  const recentModel: CladePageModel = {
+    clade: 'R-RECENT1',
+    parent: 'R-S5153',
+    groupLabel: 'R-L21',
+    groupColor: '#1d4ed8',
+    testers: 12,
+    testersLabel: 'Global Big Y testers',
+    shareStat: { value: '0.46%', label: 'Share of R-S1194' },
+    formedMean: 1850,
+    tmrcaMean: 1920,
+    bottleneckYrs: 70,
+    childCount: 0,
+    ancestors: ['R-S1194', 'R-RECENT1'],
+    countries: null,
+    discoverUrl: 'https://discover.familytreedna.com/y-dna/R-RECENT1/story',
+  };
+  const html = renderCladePageHtml({
+    config: { ...testConfig, atlasId: 's1194', atlasShort: 'R-S1194' },
+    model: recentModel,
+    path: recentModel.ancestors,
+    parentTmrca: -5000,
+    children: [],
+    siblings: [],
+    hasPage: new Set(['R-S1194', 'R-RECENT1']),
+    aliases: [],
+    nearest: null,
+  });
+  assert.ok(html.includes('12 global Big Y testers'));
+  assert.ok(html.includes('0.46% share of R-S1194'));
+  assert.match(html, /<text x="[^"]+" y="20" text-anchor="end"[^>]*>TMRCA /);
+  assert.match(html, /<text x="[^"]+" y="44" text-anchor="end"[^>]*>Formed /);
 });

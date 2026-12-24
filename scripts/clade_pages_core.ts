@@ -131,6 +131,18 @@ export function escJsonLd(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+const PRESERVED_TERMS = /\b(FTDNA|Big Y|Irish|R1b|R-S1194|Y-DNA|DNA|SNP|SNPs|STR|TMRCA|MRCA|AADR)\b/g;
+
+export function lowercasePreservingAcronyms(s: string): string {
+  const saved: string[] = [];
+  const placeholder = s.replace(PRESERVED_TERMS, (m) => {
+    const idx = saved.length;
+    saved.push(m);
+    return `\uE000${idx}\uE001`;
+  });
+  return placeholder.toLowerCase().replace(/\uE000(\d+)\uE001/g, (_, idx) => saved[Number(idx)] ?? '');
+}
+
 export function fmtYear(y: number | null | undefined): string {
   if (y === null || y === undefined || !Number.isFinite(y)) return 'undated';
   const r = Math.round(y);
@@ -300,22 +312,28 @@ export function buildStylesheet(config: AtlasPageConfig): string {
   const accentD = config.accentDark ?? '#7da6ff';
   const softL = config.accentSoftLight ?? '#eff6ff';
   const softD = config.accentSoftDark ?? '#1f2b44';
-  return `:root{color-scheme:light dark;--bg:#faf9f6;--surface:#ffffff;--surface-alt:#f4f3ef;--border:#e2e8f0;--border-strong:#cbd5e1;--ink:#0f172a;--ink-muted:#475569;--ink-faint:#5a6672;--accent:${accentL};--accent-soft:${softL};--warn-bg:#fef3c7;--warn-fg:#92400e;--warn-line:#f59e0b;--font-serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;--font-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
-@media(prefers-color-scheme:dark){:root{--bg:#16181d;--surface:#1e2128;--surface-alt:#252932;--border:#2e3440;--border-strong:#3e4554;--ink:#e6e2da;--ink-muted:#b6b3aa;--ink-faint:#9a978f;--accent:${accentD};--accent-soft:${softD};--warn-bg:#382b12;--warn-fg:#fcd34d;--warn-line:#d97706}}
+  const duskVars = `--bg:#16181d;--surface:#1e2128;--surface-alt:#252932;--border:#2e3440;--border-strong:#3e4554;--ink:#e6e2da;--ink-muted:#b6b3aa;--ink-faint:#9a978f;--accent:${accentD};--accent-soft:${softD};--warn-bg:#382b12;--warn-fg:#fcd34d;--warn-line:#d97706`;
+  return `:root{color-scheme:light;--bg:#faf9f6;--surface:#ffffff;--surface-alt:#f4f3ef;--border:#e2e8f0;--border-strong:#cbd5e1;--ink:#0f172a;--ink-muted:#475569;--ink-faint:#5a6672;--accent:${accentL};--accent-soft:${softL};--warn-bg:#fef3c7;--warn-fg:#92400e;--warn-line:#f59e0b;--font-serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;--font-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+html[data-theme="dusk"]{color-scheme:dark;${duskVars}}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]){color-scheme:dark;${duskVars}}}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font-sans);-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-underline-offset:2px}
 a:hover{text-decoration-thickness:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 code{font-family:var(--font-mono);font-size:.9em}
 .suite-bar{background:var(--surface);border-bottom:1px solid var(--border);font-size:.82rem}
 .suite-inner,.wrap{max-width:920px;margin:0 auto;padding:0 1.25rem}
 .suite-inner{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:42px;flex-wrap:wrap;padding-block:.35rem}
-.suite-links{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.suite-links,.suite-actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
 .suite-label{font-weight:700;color:var(--ink-faint);margin-right:.25rem}
-.suite-links a,.suite-cur{padding:.2rem .5rem;border-radius:6px;text-decoration:none;white-space:nowrap}
-.suite-links a{color:var(--ink-muted)}
-.suite-links a:hover{background:var(--surface-alt);color:var(--ink)}
+.suite-links a,.suite-cur,.suite-dir{padding:.2rem .5rem;border-radius:6px;text-decoration:none;white-space:nowrap}
+.suite-links a,.suite-dir{color:var(--ink-muted)}
+.suite-dir{font-weight:600}
+.suite-links a:hover,.suite-dir:hover{background:var(--surface-alt);color:var(--ink)}
 .suite-cur{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.theme-btn{display:inline-flex;align-items:center;gap:.25rem;min-height:32px;padding:.2rem .6rem;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface-alt);color:var(--ink);font:600 .8rem/1.2 var(--font-sans);cursor:pointer;white-space:nowrap}
+.theme-btn:hover{border-color:var(--accent);color:var(--accent)}
 .crumbs{padding:1rem 0 .25rem;font-size:.85rem;color:var(--ink-muted);display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
 .crumbs a{color:var(--ink-muted);text-decoration:none}
 .crumbs a:hover{color:var(--accent);text-decoration:underline}
@@ -335,13 +353,21 @@ h3{font:600 1rem/1.3 var(--font-sans);margin:0 0 .45rem}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:40px;padding:.5rem .95rem;border-radius:8px;font:600 .9rem/1.2 var(--font-sans);text-decoration:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink)}
 .btn:hover{background:var(--surface-alt)}
 .btn-primary{background:var(--accent);color:#fff;border-color:transparent}
-@media(prefers-color-scheme:dark){.btn-primary{color:#0f172a}}
+html[data-theme="dusk"] .btn-primary{color:#0f172a}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]) .btn-primary{color:#0f172a}}
 .btn-primary:hover{filter:brightness(1.06);background:var(--accent)}
 .btn-ghost{background:transparent;border-color:var(--border);color:var(--accent)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem;margin:1.25rem 0}
-.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.75rem .9rem}
+.kpis[data-kpi-count="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpis[data-kpi-count="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpis[data-kpi-count="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis[data-kpi-count="7"]{grid-template-columns:repeat(7,minmax(0,1fr))}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.75rem .9rem;min-width:0}
+.kpis[data-kpi-count="7"] .kpi{padding:.7rem .65rem}
 .kpi-val{font-size:1.22rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;color:var(--ink)}
+.kpis[data-kpi-count="7"] .kpi-val{font-size:clamp(1.02rem,1.7vw,1.2rem)}
 .kpi-lbl{font-size:.78rem;color:var(--ink-faint);margin-top:.15rem}
+.kpi-sub{font-size:.76rem;color:var(--ink-muted);margin-top:.12rem;line-height:1.25}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.15rem 1.25rem;margin:1.1rem 0}
 .panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin-bottom:.6rem}
 .panel-head h2{margin:0}
@@ -350,12 +376,15 @@ h3{font:600 1rem/1.3 var(--font-sans);margin:0 0 .45rem}
 .note{background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:6px;padding:.55rem .8rem;font-size:.88rem;margin:.6rem 0}
 .note-warn{background:var(--warn-bg);color:var(--warn-fg);border-left:3px solid var(--warn-line)}
 .svg-wrap{width:100%;overflow-x:auto;margin:.35rem 0 .25rem}
-.svg-wrap svg{display:block;width:100%;height:auto;max-width:680px;font-family:var(--font-sans)}
+.svg-wrap svg{display:block;width:100%;height:auto;max-width:100%;font-family:var(--font-sans)}
 .svg-bg{fill:var(--surface-alt)}
 .svg-line{stroke:var(--border-strong)}
 .svg-text{fill:var(--ink)}
 .svg-muted{fill:var(--ink-faint)}
-.svg-horizon{opacity:.22}
+.svg-horizon{opacity:.24}
+.horizon-legend{display:flex;flex-wrap:wrap;gap:.35rem .55rem;margin:.55rem 0 .25rem}
+.horizon-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.18rem .52rem;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);font-size:.78rem;color:var(--ink-muted);line-height:1.3}
+.horizon-swatch{width:.62rem;height:.62rem;border-radius:2px;flex:none;opacity:.78}
 .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{padding:.48rem .55rem .48rem 0;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
@@ -398,20 +427,26 @@ summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.88rem;min-
 .idx-group[hidden],.idx-grid li[hidden]{display:none}
 footer{margin-top:2.25rem;padding:1.2rem 0 2.5rem;border-top:1px solid var(--border);font-size:.82rem;color:var(--ink-faint)}
 footer a{color:var(--accent)}
+@media(max-width:820px){
+  .kpis[data-kpi-count="5"],.kpis[data-kpi-count="7"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 @media(max-width:640px){
   .suite-inner,.wrap{padding:0 .9rem}
   .panel{padding:.95rem}
   .actions .btn{flex:1 1 46%}
   .bar-cell{width:24%;min-width:72px}
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis,.kpis[data-kpi-count]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis[data-kpi-count="5"] .kpi:last-child,.kpis[data-kpi-count="7"] .kpi:last-child{grid-column:1 / -1}
 }`;
 }
 
 function renderTimelineSvg(
   m: CladePageModel,
   parentTmrca: number | null,
-): { svg: string; horizonNotes: string[] } {
-  if (m.formedMean === null && m.tmrcaMean === null) return { svg: '', horizonNotes: [] };
+): { svg: string; horizonNotes: string[]; renderedHorizons: typeof PALEOCLIMATE_HORIZONS } {
+  if (m.formedMean === null && m.tmrcaMean === null) {
+    return { svg: '', horizonNotes: [], renderedHorizons: [] };
+  }
   const pts: number[] = [];
   if (m.formedMean !== null) pts.push(m.formedMean);
   if (m.tmrcaMean !== null) pts.push(m.tmrcaMean);
@@ -426,9 +461,13 @@ function renderTimelineSvg(
   const padL = coreSpan * 0.14;
   const domMin = minRaw - padL;
   const domMax = extendToPresent ? 2026 : maxRaw + coreSpan * 0.18;
-  const xOf = (y: number) => 42 + ((y - domMin) / Math.max(1, domMax - domMin)) * 596;
+  const xMin = 36;
+  const xMax = 804;
+  const trackW = xMax - xMin;
+  const xOf = (y: number) => xMin + ((y - domMin) / Math.max(1, domMax - domMin)) * trackW;
 
-  const trackY = 66;
+  const trackY = 74;
+  const axisY = 130;
   const horizons = PALEOCLIMATE_HORIZONS.filter((h) => {
     if (h.end < domMin || h.start > domMax) return false;
     if (h.globalOnly && minRaw > -6000) return false;
@@ -444,40 +483,42 @@ function renderTimelineSvg(
 
   const parts: string[] = [];
   parts.push(
-    `<svg viewBox="0 0 680 128" role="img" aria-labelledby="tl-title tl-desc">`,
+    `<svg viewBox="0 0 840 148" role="img" aria-labelledby="tl-title tl-desc">`,
     `<title id="tl-title">Estimated age and bottleneck timeline for ${esc(m.clade)}</title>`,
     `<desc id="tl-desc">Formed around ${esc(fmtYear(m.formedMean))}, shared ancestor around ${esc(fmtYear(m.tmrcaMean))}.</desc>`,
-    `<rect x="42" y="${trackY - 18}" width="596" height="36" rx="6" class="svg-bg"/>`,
+    `<rect x="${xMin}" y="${trackY - 18}" width="${trackW}" height="36" rx="6" class="svg-bg"/>`,
   );
 
+  const renderedHorizons: typeof PALEOCLIMATE_HORIZONS = [];
   for (const h of horizons) {
-    const x1 = Math.max(42, xOf(h.start));
-    const x2 = Math.min(638, xOf(h.end));
+    const x1 = Math.max(xMin, xOf(h.start));
+    const x2 = Math.min(xMax, xOf(h.end));
     if (x2 - x1 < 2) continue;
+    renderedHorizons.push(h);
     parts.push(`<rect x="${x1.toFixed(1)}" y="${trackY - 18}" width="${(x2 - x1).toFixed(1)}" height="36" fill="${esc(h.stroke)}" class="svg-horizon"><title>${esc(h.label)}</title></rect>`);
   }
 
-  parts.push(`<line x1="42" y1="${trackY}" x2="638" y2="${trackY}" stroke-width="2" class="svg-line"/>`);
+  parts.push(`<line x1="${xMin}" y1="${trackY}" x2="${xMax}" y2="${trackY}" stroke-width="2" class="svg-line"/>`);
 
   if (!extendToPresent) {
     parts.push(
-      `<line x1="622" y1="${trackY}" x2="652" y2="${trackY}" stroke-width="1.5" stroke-dasharray="3 3" class="svg-line"/>`,
-      `<text x="656" y="${trackY + 4}" font-size="10" class="svg-muted">Now</text>`,
+      `<line x1="792" y1="${trackY}" x2="808" y2="${trackY}" stroke-width="1.5" stroke-dasharray="3 3" class="svg-line"/>`,
+      `<text x="834" y="${trackY + 4}" text-anchor="end" font-size="10.5" class="svg-muted">Now</text>`,
     );
   } else {
     const xNow = xOf(2026);
     parts.push(
-      `<line x1="${xNow.toFixed(1)}" y1="${trackY - 14}" x2="${xNow.toFixed(1)}" y2="${trackY + 14}" stroke-width="1.5" class="svg-line"/>`,
-      `<text x="${xNow.toFixed(1)}" y="${trackY + 30}" text-anchor="end" font-size="10" class="svg-muted">Present</text>`,
+      `<line x1="${xNow.toFixed(1)}" y1="${trackY - 16}" x2="${xNow.toFixed(1)}" y2="${trackY + 18}" stroke-width="1.5" class="svg-line"/>`,
+      `<text x="${xNow.toFixed(1)}" y="${axisY}" text-anchor="end" font-size="10.5" class="svg-muted">Present</text>`,
     );
   }
 
   const labelLeft = fmtYearShort(domMin);
-  parts.push(`<text x="42" y="109" text-anchor="start" font-size="10" class="svg-muted">${esc(labelLeft)}</text>`);
+  parts.push(`<text x="${xMin}" y="${axisY}" text-anchor="start" font-size="10.5" class="svg-muted">${esc(labelLeft)}</text>`);
   if (extendToPresent) {
-    parts.push(`<text x="340" y="109" text-anchor="middle" font-size="10" class="svg-muted">${esc(fmtYearShort((domMin + domMax) / 2))}</text>`);
+    parts.push(`<text x="${((xMin + xMax) / 2).toFixed(1)}" y="${axisY}" text-anchor="middle" font-size="10.5" class="svg-muted">${esc(fmtYearShort((domMin + domMax) / 2))}</text>`);
   } else {
-    parts.push(`<text x="638" y="109" text-anchor="end" font-size="10" class="svg-muted">${esc(fmtYearShort(domMax))}</text>`);
+    parts.push(`<text x="${xMax}" y="${axisY}" text-anchor="end" font-size="10.5" class="svg-muted">${esc(fmtYearShort(domMax))}</text>`);
   }
 
   const gap = m.formedMean !== null && m.tmrcaMean !== null ? Math.max(0, m.tmrcaMean - m.formedMean) : 0;
@@ -488,9 +529,9 @@ function renderTimelineSvg(
     parts.push(
       `<rect x="${xf.toFixed(1)}" y="${trackY - 6}" width="${spanW.toFixed(1)}" height="12" rx="4" fill="${esc(m.groupColor)}" opacity="${gap >= 600 ? '0.45' : '0.32'}"/>`,
     );
-    if (gap >= 600 && spanW > 56) {
+    if (gap >= 600 && spanW > 76) {
       parts.push(
-        `<text x="${((xf + xt) / 2).toFixed(1)}" y="${trackY - 11}" text-anchor="middle" font-size="10" font-weight="600" class="svg-text">${esc(fmtCompact(gap))} yr gap</text>`,
+        `<text x="${((xf + xt) / 2).toFixed(1)}" y="${trackY - 10}" text-anchor="middle" font-size="10" font-weight="600" class="svg-text">${esc(fmtCompact(gap))} yr gap</text>`,
       );
     }
   }
@@ -499,38 +540,77 @@ function renderTimelineSvg(
     const xl = xOf(Math.min(m.tmrcaOldest, m.tmrcaYoungest));
     const xh = xOf(Math.max(m.tmrcaOldest, m.tmrcaYoungest));
     parts.push(
-      `<line x1="${xl.toFixed(1)}" y1="${trackY + 14}" x2="${xh.toFixed(1)}" y2="${trackY + 14}" stroke="${esc(m.groupColor)}" stroke-width="2.5" stroke-linecap="round"/>`,
-      `<line x1="${xl.toFixed(1)}" y1="${trackY + 10}" x2="${xl.toFixed(1)}" y2="${trackY + 18}" stroke="${esc(m.groupColor)}" stroke-width="2"/>`,
-      `<line x1="${xh.toFixed(1)}" y1="${trackY + 10}" x2="${xh.toFixed(1)}" y2="${trackY + 18}" stroke="${esc(m.groupColor)}" stroke-width="2"/>`,
+      `<line x1="${xl.toFixed(1)}" y1="${trackY + 15}" x2="${xh.toFixed(1)}" y2="${trackY + 15}" stroke="${esc(m.groupColor)}" stroke-width="2.5" stroke-linecap="round"/>`,
+      `<line x1="${xl.toFixed(1)}" y1="${trackY + 11}" x2="${xl.toFixed(1)}" y2="${trackY + 19}" stroke="${esc(m.groupColor)}" stroke-width="2"/>`,
+      `<line x1="${xh.toFixed(1)}" y1="${trackY + 11}" x2="${xh.toFixed(1)}" y2="${trackY + 19}" stroke="${esc(m.groupColor)}" stroke-width="2"/>`,
     );
   }
 
-  if (m.formedMean !== null) {
-    const xf = xOf(m.formedMean);
-    const tooClose = m.tmrcaMean !== null && Math.abs(xOf(m.tmrcaMean) - xf) < 92;
-    const anchor = xf < 105 ? 'start' : tooClose ? 'end' : 'middle';
-    const labelY = 26;
+  const hasFormed = m.formedMean !== null;
+  const hasTmrca = m.tmrcaMean !== null;
+  const xfRaw = hasFormed ? xOf(m.formedMean!) : 0;
+  const xtRaw = hasTmrca ? xOf(m.tmrcaMean!) : 0;
+  const tooClose = hasFormed && hasTmrca && Math.abs(xtRaw - xfRaw) < 165;
+
+  let formedLblX = xfRaw;
+  let formedLblY = 24;
+  let formedAnchor = 'middle';
+  let tmrcaLblX = xtRaw;
+  let tmrcaLblY = 24;
+  let tmrcaAnchor = 'middle';
+
+  if (tooClose) {
+    if (xfRaw < 150) {
+      formedLblY = 20;
+      formedAnchor = 'start';
+      formedLblX = Math.max(16, xfRaw);
+      tmrcaLblY = 44;
+      tmrcaAnchor = 'start';
+      tmrcaLblX = Math.min(824, Math.max(xtRaw, formedLblX + 10));
+    } else if (xtRaw > 690) {
+      tmrcaLblY = 20;
+      tmrcaAnchor = 'end';
+      tmrcaLblX = Math.min(824, xtRaw);
+      formedLblY = 44;
+      formedAnchor = 'end';
+      formedLblX = Math.max(16, Math.min(xfRaw, tmrcaLblX - 10));
+    } else {
+      formedLblY = 20;
+      formedAnchor = 'end';
+      formedLblX = Math.max(16, xfRaw);
+      tmrcaLblY = 44;
+      tmrcaAnchor = 'start';
+      tmrcaLblX = Math.min(824, Math.max(xtRaw, xfRaw + 8));
+    }
+  } else {
+    if (hasFormed) {
+      formedAnchor = xfRaw < 120 ? 'start' : xfRaw > 720 ? 'end' : 'middle';
+      formedLblX = Math.max(16, Math.min(824, xfRaw));
+    }
+    if (hasTmrca) {
+      tmrcaAnchor = xtRaw < 120 ? 'start' : xtRaw > 720 ? 'end' : 'middle';
+      tmrcaLblX = Math.max(16, Math.min(824, xtRaw));
+    }
+  }
+
+  if (hasFormed) {
     parts.push(
-      `<circle cx="${xf.toFixed(1)}" cy="${trackY}" r="6" fill="var(--surface)" stroke="${esc(m.groupColor)}" stroke-width="2.5"/>`,
-      `<line x1="${xf.toFixed(1)}" y1="${trackY - 7}" x2="${xf.toFixed(1)}" y2="${labelY + 5}" stroke="${esc(m.groupColor)}" stroke-width="1" stroke-dasharray="2 2"/>`,
-      `<text x="${xf.toFixed(1)}" y="${labelY}" text-anchor="${anchor}" font-size="11" font-weight="600" class="svg-text">Formed ${esc(fmtYearShort(m.formedMean))}</text>`,
+      `<circle cx="${xfRaw.toFixed(1)}" cy="${trackY}" r="6" fill="var(--surface)" stroke="${esc(m.groupColor)}" stroke-width="2.5"/>`,
+      `<line x1="${xfRaw.toFixed(1)}" y1="${trackY - 7}" x2="${formedLblX.toFixed(1)}" y2="${formedLblY + 5}" stroke="${esc(m.groupColor)}" stroke-width="1" stroke-dasharray="2 2"/>`,
+      `<text x="${formedLblX.toFixed(1)}" y="${formedLblY}" text-anchor="${formedAnchor}" font-size="11" font-weight="600" class="svg-text">Formed ${esc(fmtYearShort(m.formedMean!))}</text>`,
     );
   }
 
-  if (m.tmrcaMean !== null) {
-    const xt = xOf(m.tmrcaMean);
-    const tooClose = m.formedMean !== null && Math.abs(xt - xOf(m.formedMean)) < 92;
-    const anchor = xt > 575 ? 'end' : tooClose ? 'start' : 'middle';
-    const labelY = tooClose ? 40 : 26;
+  if (hasTmrca) {
     parts.push(
-      `<circle cx="${xt.toFixed(1)}" cy="${trackY}" r="6.5" fill="${esc(m.groupColor)}" stroke="var(--surface)" stroke-width="2"/>`,
-      `<line x1="${xt.toFixed(1)}" y1="${trackY - 7}" x2="${xt.toFixed(1)}" y2="${labelY + 5}" stroke="${esc(m.groupColor)}" stroke-width="1" stroke-dasharray="2 2"/>`,
-      `<text x="${xt.toFixed(1)}" y="${labelY}" text-anchor="${anchor}" font-size="11" font-weight="700" class="svg-text">TMRCA ${esc(fmtYearShort(m.tmrcaMean))}</text>`,
+      `<circle cx="${xtRaw.toFixed(1)}" cy="${trackY}" r="6.5" fill="${esc(m.groupColor)}" stroke="var(--surface)" stroke-width="2"/>`,
+      `<line x1="${xtRaw.toFixed(1)}" y1="${trackY - 7}" x2="${tmrcaLblX.toFixed(1)}" y2="${tmrcaLblY + 5}" stroke="${esc(m.groupColor)}" stroke-width="1" stroke-dasharray="2 2"/>`,
+      `<text x="${tmrcaLblX.toFixed(1)}" y="${tmrcaLblY}" text-anchor="${tmrcaAnchor}" font-size="11" font-weight="700" class="svg-text">TMRCA ${esc(fmtYearShort(m.tmrcaMean!))}</text>`,
     );
   }
 
   parts.push(`</svg>`);
-  return { svg: parts.join(''), horizonNotes };
+  return { svg: parts.join(''), horizonNotes, renderedHorizons };
 }
 
 function renderBurialTimelineSvg(samples: CladeAncientSample[], shared: string, accentColor: string): string {
@@ -542,7 +622,7 @@ function renderBurialTimelineSvg(samples: CladeAncientSample[], shared: string, 
   const span = Math.max(200, maxY - minY);
   const domMin = minY - span * 0.08;
   const domMax = maxY + span * 0.08;
-  const xOf = (y: number) => 42 + ((y - domMin) / Math.max(1, domMax - domMin)) * 596;
+  const xOf = (y: number) => 36 + ((y - domMin) / Math.max(1, domMax - domMin)) * 768;
 
   const dots = dated
     .map((s) => {
@@ -552,13 +632,13 @@ function renderBurialTimelineSvg(samples: CladeAncientSample[], shared: string, 
     })
     .join('');
 
-  return `<div class="svg-wrap"><svg viewBox="0 0 680 64" role="img" aria-label="Timeline of oldest ancient burials sharing ${esc(shared)}">
-<rect x="42" y="16" width="596" height="28" rx="6" class="svg-bg"/>
-<line x1="42" y1="30" x2="638" y2="30" stroke-width="1.5" class="svg-line"/>
+  return `<div class="svg-wrap"><svg viewBox="0 0 840 68" role="img" aria-label="Timeline of oldest ancient burials sharing ${esc(shared)}">
+<rect x="36" y="16" width="768" height="28" rx="6" class="svg-bg"/>
+<line x1="36" y1="30" x2="804" y2="30" stroke-width="1.5" class="svg-line"/>
 ${dots}
-<text x="42" y="58" text-anchor="start" font-size="10" class="svg-muted">${esc(fmtYearShort(minY))}</text>
-<text x="340" y="58" text-anchor="middle" font-size="10" class="svg-muted">Oldest mapped burials sharing ${esc(shared)}</text>
-<text x="638" y="58" text-anchor="end" font-size="10" class="svg-muted">${esc(fmtYearShort(maxY))}</text>
+<text x="36" y="60" text-anchor="start" font-size="10.5" class="svg-muted">${esc(fmtYearShort(minY))}</text>
+<text x="420" y="60" text-anchor="middle" font-size="10.5" class="svg-muted">Oldest mapped burials sharing ${esc(shared)}</text>
+<text x="804" y="60" text-anchor="end" font-size="10.5" class="svg-muted">${esc(fmtYearShort(maxY))}</text>
 </svg></div>`;
 }
 
@@ -574,7 +654,7 @@ function renderSuiteBar(currentAtlasId: AtlasId, clade: string | null, path: str
         : '';
     return `<a href="https://davrock.github.io/${a.slug}/${qs}">${esc(a.short)}</a>`;
   }).join('');
-  return `<div class="suite-bar"><div class="suite-inner"><nav class="suite-links" aria-label="Y-DNA Atlas Suite"><span class="suite-label">Y-DNA Atlases</span>${links}</nav><a href="${upPrefix === '../../' ? '../' : './'}" style="text-decoration:none;font-weight:600;">All subclades</a></div></div>`;
+  return `<div class="suite-bar"><div class="suite-inner"><nav class="suite-links" aria-label="Y-DNA Atlas Suite"><span class="suite-label">Y-DNA Atlases</span>${links}</nav><div class="suite-actions"><a class="suite-dir" href="${upPrefix === '../../' ? '../' : './'}">All subclades</a><button type="button" id="theme-toggle-btn" class="theme-btn" aria-pressed="false" title="Switch to Soft Dusk low-glare reading theme">◐ Dusk</button></div></div></div>`;
 }
 
 function renderShell(opts: {
@@ -592,6 +672,8 @@ function renderShell(opts: {
 }): string {
   const canonicalUrl = `${opts.config.siteUrl}/${opts.canonicalPath}`;
   const ldTag = opts.jsonLd ? `<script type="application/ld+json">${escJsonLd(opts.jsonLd)}</script>` : '';
+  const themeInitScript = `<script>(function(){try{var t=localStorage.getItem('ydna-atlas-theme');if(t==='dusk'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>`;
+  const themeToggleScript = `<script>(function(){var r=document.documentElement,b=document.getElementById('theme-toggle-btn');if(!b)return;var m=window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)');function cur(){var a=r.getAttribute('data-theme');if(a==='dusk'||a==='light')return a;return m&&m.matches?'dusk':'light';}function apply(mode){r.setAttribute('data-theme',mode);b.textContent=mode==='dusk'?'☀ Paper':'◐ Dusk';b.setAttribute('aria-pressed',String(mode==='dusk'));b.setAttribute('title',mode==='dusk'?'Switch to Warm Paper daytime theme':'Switch to Soft Dusk low-glare reading theme');}apply(cur());b.addEventListener('click',function(){var next=cur()==='dusk'?'light':'dusk';apply(next);try{localStorage.setItem('ydna-atlas-theme',next);}catch(e){}});})();</script>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -606,6 +688,7 @@ function renderShell(opts: {
 <meta property="og:url" content="${esc(canonicalUrl)}">
 <meta property="og:image" content="${esc(opts.config.siteUrl)}/og.png">
 <meta name="twitter:card" content="summary_large_image">
+${themeInitScript}
 <link rel="stylesheet" href="${esc(opts.cssHref)}">
 ${ldTag}
 </head>
@@ -615,6 +698,7 @@ ${renderSuiteBar(opts.config.atlasId, opts.suiteClade, opts.suitePath, opts.upPr
 ${opts.body}
 </main>
 <footer><div class="wrap">${opts.config.footerHtml}</div></footer>
+${themeToggleScript}
 ${opts.extraScript ?? ''}
 </body>
 </html>
@@ -648,7 +732,7 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
   const nick = m.subtitle || '';
   const descBits = [
     `${m.clade}${nick ? ` (${nick})` : ''}`,
-    `${m.testers.toLocaleString('en')} ${m.testersLabel.toLowerCase()}`,
+    `${m.testers.toLocaleString('en')} ${lowercasePreservingAcronyms(m.testersLabel)}`,
     `TMRCA ~${fmtYear(m.tmrcaMean)}`,
     m.formedMean !== null ? `formed ~${fmtYear(m.formedMean)}` : '',
     nearest ? `${nearest.total} ancient burials sharing ${nearest.shared}` : '',
@@ -670,9 +754,9 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
   // Lead sentence
   const leadParts: string[] = [];
   leadParts.push(
-    `<strong>${m.testers.toLocaleString('en')}</strong> ${esc(m.testersLabel.toLowerCase())} belong to <strong>${esc(m.clade)}</strong>`,
+    `<strong>${m.testers.toLocaleString('en')}</strong> ${esc(lowercasePreservingAcronyms(m.testersLabel))} belong to <strong>${esc(m.clade)}</strong>`,
   );
-  if (m.shareStat) leadParts[0] += ` (${esc(m.shareStat.value)} ${esc(m.shareStat.label.toLowerCase())}).`;
+  if (m.shareStat) leadParts[0] += ` (${esc(m.shareStat.value)} ${esc(lowercasePreservingAcronyms(m.shareStat.label))}).`;
   else leadParts[0] += '.';
   if (m.formedMean !== null) leadParts.push(`It split from its parent line around <strong>${esc(fmtYear(m.formedMean))}</strong>.`);
   if (m.tmrcaMean !== null) {
@@ -688,11 +772,14 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
       ? `<p class="note note-warn"><strong>Bottleneck caution:</strong> ${gap.toLocaleString('en')} years separate formation from the shared ancestor, leaving only one surviving tested line in between. The older formation date does not indicate when this branch entered a particular country.</p>`
       : '';
 
-  // KPIs
-  const kpis: { value: string; label: string }[] = [
-    { value: m.testers.toLocaleString('en'), label: m.testersLabel },
+  // KPIs (fold shareStat into primary Testers KPI card for a balanced grid)
+  const kpis: { value: string; label: string; sub?: string }[] = [
+    {
+      value: m.testers.toLocaleString('en'),
+      label: m.testersLabel,
+      sub: m.shareStat ? `${m.shareStat.value} ${lowercasePreservingAcronyms(m.shareStat.label)}` : undefined,
+    },
   ];
-  if (m.shareStat) kpis.push(m.shareStat);
   if (m.secondaryTesters) kpis.push(m.secondaryTesters);
   kpis.push({ value: fmtYear(m.formedMean), label: 'Formed from parent' });
   kpis.push({
@@ -710,7 +797,15 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
   if (m.extraKpis?.length) kpis.push(...m.extraKpis);
 
   // Timeline SVG
-  const { svg: timelineSvg, horizonNotes } = renderTimelineSvg(m, parentTmrca);
+  const { svg: timelineSvg, horizonNotes, renderedHorizons } = renderTimelineSvg(m, parentTmrca);
+  const horizonLegendHtml = renderedHorizons.length
+    ? `<div class="horizon-legend" aria-label="Paleoclimate horizons">${renderedHorizons
+        .map(
+          (h) =>
+            `<span class="horizon-chip" title="${esc(h.label)}"><i class="horizon-swatch" style="background:${esc(h.stroke)}" aria-hidden="true"></i><span>${esc(h.shortLabel)}</span> <span class="faint">(${esc(fmtYearShort(h.start))}–${esc(fmtYearShort(h.end))})</span></span>`,
+        )
+        .join('')}</div>`
+    : '';
 
   // Geographic footprint
   let geoSection = '';
@@ -907,8 +1002,13 @@ ${m.deepAtlasUrl ? `<a class="btn" href="${esc(m.deepAtlasUrl)}">Deep subclade a
 </div>
 </header>
 
-<section class="kpis" aria-label="Key metrics">
-${kpis.map((k) => `<div class="kpi"><div class="kpi-val">${esc(k.value)}</div><div class="kpi-lbl">${esc(k.label)}</div></div>`).join('')}
+<section class="kpis" aria-label="Key metrics" data-kpi-count="${kpis.length}">
+${kpis
+  .map(
+    (k) =>
+      `<div class="kpi"><div class="kpi-val">${esc(k.value)}</div><div class="kpi-lbl">${esc(k.label)}</div>${k.sub ? `<div class="kpi-sub">${esc(k.sub)}</div>` : ''}</div>`,
+  )
+  .join('')}
 </section>
 
 ${
@@ -916,6 +1016,7 @@ ${
     ? `<section class="panel" aria-labelledby="sec-time">
 <div class="panel-head"><h2 id="sec-time">Age &amp; bottleneck timeline</h2><span class="faint">${esc(era)}</span></div>
 <div class="svg-wrap">${timelineSvg}</div>
+${horizonLegendHtml}
 ${horizonNotes.map((n) => `<p class="faint" style="margin:.45rem 0 0;">${esc(n)}</p>`).join('')}
 </section>`
     : ''
