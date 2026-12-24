@@ -6,6 +6,7 @@ import {
   findNearestBurials,
   looksLikeSnp,
   matchClades,
+  matchUniversalSearch,
   orientRootFirst,
   parseUrlState,
 } from '../src/utils/lineage.ts';
@@ -122,4 +123,45 @@ test('computeMrcaDivergence handles sibling clades, direct ancestor-descendant, 
 
   // Missing clade
   assert.equal(computeMrcaDivergence('R-L21', 'UNKNOWN-1', pathOf, nodeOf, 2026), null);
+});
+
+test('parseUrlState and buildQuery support ?tab=ancient&sample=I2565 round-trip', () => {
+  const q = buildQuery('ancient', null, [], { sample: 'I2565' });
+  assert.equal(q, '?tab=ancient&sample=I2565');
+  const parsed = parseUrlState(q, '');
+  assert.equal(parsed.tab, 'ancient');
+  assert.equal(parsed.sample, 'I2565');
+  assert.equal(parsed.clade, null);
+});
+
+test('matchUniversalSearch ranks clades, aliases, ancient burial IDs/sites/cultures, and countries', () => {
+  const clades = [{ clade: 'R-P312' }, { clade: 'R-L21' }, { clade: 'R-M222' }];
+  const burials = [
+    { code: 'I2565', name: 'Rathlin1', haplogroup: 'R-L21', year_mean: -1950, country: 'Ireland', site: 'Rathlin Island', culture: 'Early Bronze Age', mtdna: 'U5a1b' },
+    { code: 'I1775', name: 'Amesbury Archer', haplogroup: 'R-L51', year_mean: -2300, country: 'United Kingdom', site: 'Wiltshire', culture: 'Bell Beaker', mtdna: 'H' },
+  ];
+  const countries = [
+    { country: 'Ireland', topClade: 'R-L21', testers: 12000 },
+    { country: 'Netherlands', topClade: 'R-S1194', testers: 5000 },
+  ];
+
+  // Exact burial code
+  const byId = matchUniversalSearch('I2565', clades, burials, countries);
+  assert.equal(byId.burials[0]?.code, 'I2565');
+
+  // Burial site / name
+  const bySite = matchUniversalSearch('Rathlin', clades, burials, countries);
+  assert.equal(bySite.burials[0]?.code, 'I2565');
+
+  // Culture
+  const byCulture = matchUniversalSearch('Bell Beaker', clades, burials, countries);
+  assert.equal(byCulture.burials[0]?.code, 'I1775');
+
+  // Alias canonicalization (S116 -> R-P312)
+  const byAlias = matchUniversalSearch('S116', clades, burials, countries, 'R-P312');
+  assert.equal(byAlias.clades[0]?.clade, 'R-P312');
+
+  // Country
+  const byCountry = matchUniversalSearch('Netherlands', clades, burials, countries);
+  assert.equal(byCountry.countries[0]?.country, 'Netherlands');
 });

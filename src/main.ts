@@ -66,6 +66,7 @@ const TABS = ['composition', 'router', 'tree', 'heatmap', 'ancient', 'waves', 'c
 /** The sibling atlases call their tree tab "phylo"; accept their links too. */
 const TAB_ALIASES: Record<string, string> = { phylo: 'tree' };
 let selectedInUrl = false;
+let activeSample: string | null = null;
 let search: CladeSearch | null = null;
 let compareCtrl: MrcaCompareController | null = null;
 let restReady = false;
@@ -79,6 +80,7 @@ let tipApi: ReturnType<typeof createTooltip>;
 
 function switchTab(tab: string): void {
   activeTab = TABS.includes(tab) ? tab : 'composition';
+  if (activeTab !== 'ancient') activeSample = null;
   document.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((btn) => {
     const on = btn.dataset.panel === `panel-${activeTab}`;
     btn.setAttribute('aria-selected', String(on));
@@ -91,6 +93,8 @@ function switchTab(tab: string): void {
   renderActiveTab();
   if (activeTab === 'compare' && compareCtrl) {
     syncUrlState('compare', null, compareCtrl.getPair());
+  } else if (activeTab === 'ancient' && activeSample) {
+    syncUrlState('ancient', null, { sample: activeSample });
   } else {
     syncUrlState(activeTab, urlClade());
   }
@@ -113,7 +117,10 @@ function openCladeInRouter(clade: string): void {
 function ensureAncientMap(): void {
   if (!restReady || !mapModule) return;
   if (!mapCtrl) {
-    mapCtrl = mapModule.initAncientMapModule(DATA, tipApi.showTip, tipApi.hideTip);
+    mapCtrl = mapModule.initAncientMapModule(DATA, tipApi.showTip, tipApi.hideTip, (sampleCode) => {
+      activeSample = sampleCode;
+      if (activeTab === 'ancient') syncUrlState('ancient', null, { sample: sampleCode });
+    });
   } else {
     mapCtrl.redraw();
   }
@@ -419,6 +426,7 @@ function bindCladeButtons(): void {
 }
 
 function initSearch(): CladeSearch {
+  const countryList = DATA.heatmap.countries.map((country) => ({ country, topClade: 'R-L21' }));
   return initCladeSearch<LookupClade>({
     current: 'ireland',
     clades: DATA.lookup,
@@ -426,6 +434,18 @@ function initSearch(): CladeSearch {
     scope: 'It indexes branches found among men who report an Irish paternal line.',
     examples: ['R-M222', 'R-L226', 'R-U106', 'I-M253'],
     surprise: SHOWCASE_CLADES,
+    getBurials: () => [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords],
+    getCountries: () => countryList,
+    onSelectBurial: (code) => {
+      activeSample = code;
+      switchTab('ancient');
+      mapCtrl?.focusSample(code);
+      document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    onSelectCountry: () => {
+      switchTab('heatmap');
+      document.getElementById('panel-heatmap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
     model: (c) => {
       const path = paths.get(c.clade) ?? [c.clade];
       return {
@@ -551,7 +571,7 @@ async function init(): Promise<void> {
 
   const applyUrl = (raw: UrlState) => {
     const mappedTab = raw.tab && TAB_ALIASES[raw.tab] ? TAB_ALIASES[raw.tab] : raw.tab;
-    const effectiveTab = mappedTab || (raw.a || raw.b ? 'compare' : null);
+    const effectiveTab = mappedTab || (raw.a || raw.b ? 'compare' : raw.sample ? 'ancient' : null);
     const st = { ...raw, tab: effectiveTab };
     if (st.clade && !(st.tab && TABS.includes(st.tab))) {
       search?.open(st.clade, st.via);
@@ -570,7 +590,11 @@ async function init(): Promise<void> {
       selectedClade = st.clade;
       selectedInUrl = true;
     }
+    activeSample = st.tab === 'ancient' ? (st.sample ?? null) : null;
     switchTab(st.tab || 'composition');
+    if (st.tab === 'ancient' && st.sample) {
+      mapCtrl?.focusSample(st.sample);
+    }
   };
 
   compareCtrl = initMrcaCalculator({
@@ -613,8 +637,10 @@ async function init(): Promise<void> {
       };
     },
     onOpenClade: (clade) => openCladeInRouter(clade),
-    onOpenBurial: () => {
+    onOpenBurial: (code) => {
+      activeSample = code;
       switchTab('ancient');
+      mapCtrl?.focusSample(code);
       document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
   });
@@ -640,7 +666,7 @@ async function init(): Promise<void> {
   search = initSearch();
   compareCtrl.refresh();
   const typed = document.getElementById('atlas-lookup-input') as HTMLInputElement;
-  if (initialUrl.tab || initialUrl.clade || initialUrl.a || initialUrl.b) applyUrl(initialUrl);
+  if (initialUrl.tab || initialUrl.clade || initialUrl.a || initialUrl.b || initialUrl.sample) applyUrl(initialUrl);
   else {
     renderActiveTab();
     if (typed.value) typed.dispatchEvent(new Event('input'));

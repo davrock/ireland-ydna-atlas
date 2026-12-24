@@ -2,6 +2,7 @@ import * as d3 from 'd3';
 import * as topojson from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-50m.json';
 import type { AncientSample, IrelandAtlasData } from '../types';
+import { copyText } from '../utils/atlasTools';
 import {
   getAncientCitation,
   ISO_NUM_TO_COUNTRY,
@@ -58,6 +59,7 @@ export function initAncientMapModule(
   data: IrelandAtlasData,
   tipShow: TipFn = showTip,
   tipHide: () => void = hideTip,
+  onSelectSample?: (code: string | null) => void,
 ): AncientMapController {
   const container = document.getElementById('ancient-map-chart');
   const detailEl = document.getElementById('anc-detail');
@@ -76,6 +78,8 @@ export function initAncientMapModule(
   const searchEl = document.getElementById('anc-search-input') as HTMLInputElement | null;
   const pillsEl = document.getElementById('anc-filter-pills');
   const cultureGridEl = document.getElementById('anc-culture-grid');
+  const mtdnaSelectEl = document.getElementById('anc-filter-mtdna') as HTMLSelectElement | null;
+  const resetFilterBtn = document.getElementById('anc-filter-reset') as HTMLButtonElement | null;
 
   if (!container) {
     return { redraw: () => {}, focusSample: () => {} };
@@ -86,12 +90,27 @@ export function initAncientMapModule(
   let branchFilter: string | null = null;
   let currentTransform = d3.zoomIdentity;
   let cultureFilter: string | null = null;
+  let mtdnaFilter = 'all';
   let irelandOnly = Boolean(ieChk?.checked);
   let showModern = Boolean(modernChk?.checked);
   let searchQuery = '';
   let mapView: MapView = 'north-atlantic';
   let selectedCode: string | null = null;
   let playTimer: number | null = null;
+
+  function matchesMtdna(mt: string | null | undefined, filter: string): boolean {
+    if (filter === 'all') return true;
+    const v = (mt || '').trim().toUpperCase();
+    if (!v) return false;
+    if (filter === 'VHV') return v.startsWith('HV') || v.startsWith('V');
+    if (filter === 'IWX') return v.startsWith('I') || v.startsWith('W') || v.startsWith('X');
+    return v.startsWith(filter);
+  }
+
+  function syncFilterResetBtn(): void {
+    if (!resetFilterBtn) return;
+    resetFilterBtn.hidden = mtdnaFilter === 'all';
+  }
 
   // Compact golden-angle phyllotaxis jitter so co-located burials separate cleanly.
   const coordCounts = new Map<string, number>();
@@ -160,7 +179,7 @@ export function initAncientMapModule(
   const countriesObj = (worldAtlas as unknown as { objects: { countries: Parameters<typeof topojson.feature>[1] } }).objects.countries;
   const fc = topojson.feature(topo, countriesObj) as unknown as GeoJSON.FeatureCollection;
 
-  function renderDetail(sample: AncientSample | undefined): void {
+  function renderDetail(sample: AncientSample | undefined, isPending = false): void {
     if (!detailEl) return;
     if (!sample) {
       const ieCount = enriched.filter((x) => x.country === 'Ireland').length;
@@ -181,9 +200,10 @@ export function initAncientMapModule(
       sample.year_upper !== null && sample.year_lower !== null
         ? ` (${fmtYear(sample.year_upper)} – ${fmtYear(sample.year_lower)})`
         : '';
+    const pendBadge = isPending ? `<span class="badge-warn" style="margin-left:0.35rem;">Pending dig coords</span>` : '';
     detailEl.innerHTML = `
       <div class="card-head-row" style="margin-bottom:0.4rem;">
-        <span class="ie-badge" style="background:${escapeHtml(sample.color)};">${escapeHtml(sample.group)}</span>
+        <span><span class="ie-badge" style="background:${escapeHtml(sample.color)};">${escapeHtml(sample.group)}</span>${pendBadge}</span>
         <span class="muted" style="font-family:var(--font-mono);font-size:0.74rem;">${escapeHtml(sample.code)}</span>
       </div>
       <h3 style="margin:0 0 0.25rem;">${escapeHtml(sample.name)}</h3>
@@ -199,6 +219,7 @@ export function initAncientMapModule(
       <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.75rem;">
         <a class="btn-secondary" style="padding:0.28rem 0.6rem;font-size:0.76rem;" href="${escapeHtml(sample.discover_url)}" target="_blank" rel="noopener">Discover &nearr;</a>
         <a class="btn-ghost" style="padding:0.28rem 0.6rem;font-size:0.76rem;" href="${escapeHtml(yfullUrl(sample.haplogroup))}" target="_blank" rel="noopener">YFull &nearr;</a>
+        <button type="button" id="anc-copy-link-btn" class="btn-secondary anc-copy-link">Copy burial link</button>
       </div>
       <div class="ie-cite-block">
         <strong>Source:</strong> ${escapeHtml(cite.citation)}<br/>
@@ -206,6 +227,10 @@ export function initAncientMapModule(
         <span class="badge-neutral" style="margin-left:0.35rem;font-size:0.66rem;">${escapeHtml(cite.dataset)}</span>
       </div>
     `;
+    document.getElementById('anc-copy-link-btn')?.addEventListener('click', () => {
+      const url = `${window.location.origin}${window.location.pathname}?tab=ancient&sample=${encodeURIComponent(sample.code)}`;
+      void copyText(url, `Burial link for ${sample.code} copied`);
+    });
   }
 
   function renderCultureGrid(): void {
@@ -258,21 +283,21 @@ export function initAncientMapModule(
             .join('')}
         </tbody>`;
       tableEl.querySelectorAll<HTMLTableRowElement>('tr[data-code]').forEach((tr) => {
-        tr.onclick = () => focusSample(tr.dataset.code || '');
+        tr.onclick = () => selectAndFocus(tr.dataset.code || '', true);
       });
     }
 
     if (pendEl) {
-      const pend = data.ancient.pending_coords;
+      const pend = data.ancient.pending_coords.filter((p) => matchesMtdna(p.mtdna, mtdnaFilter));
       if (pendCountEl) pendCountEl.textContent = pend.length.toLocaleString();
       pendEl.innerHTML = `
         <thead><tr><th>Code</th><th>Date</th><th>Y-DNA</th><th>Country</th><th>Group</th></tr></thead>
         <tbody>
           ${pend.length === 0
-            ? '<tr><td colspan="5" class="muted">All mapped burials have coordinates.</td></tr>'
+            ? '<tr><td colspan="5" class="muted">No matching pending-coordinate burials.</td></tr>'
             : pend
                 .map(
-                  (p) => `<tr>
+                  (p) => `<tr class="ie-anc-row${p.code === selectedCode ? ' selected' : ''}" data-code="${escapeHtml(p.code)}">
                     <td style="font-family:var(--font-mono);font-weight:600;">${escapeHtml(p.code)}</td>
                     <td>${fmtYear(p.year_mean)}</td>
                     <td><a href="${escapeHtml(p.discover_url)}" target="_blank" rel="noopener" style="font-family:var(--font-mono);font-weight:700;color:var(--accent);">${escapeHtml(p.haplogroup)}</a></td>
@@ -282,6 +307,12 @@ export function initAncientMapModule(
                 )
                 .join('')}
         </tbody>`;
+      pendEl.querySelectorAll<HTMLTableRowElement>('tr[data-code]').forEach((tr) => {
+        tr.onclick = (ev) => {
+          if ((ev.target as HTMLElement).tagName === 'A') return;
+          selectAndFocus(tr.dataset.code || '', true);
+        };
+      });
     }
   }
 
@@ -291,6 +322,7 @@ export function initAncientMapModule(
       if (groupFilter !== 'ALL' && s.group !== groupFilter) return false;
       if (branchFilter && !sampleBranches.get(s.code)?.has(branchFilter)) return false;
       if (cultureFilter && sampleCulture.get(s.code) !== cultureFilter) return false;
+      if (!matchesMtdna(s.mtdna, mtdnaFilter)) return false;
       if (s.year_mean !== null && s.year_mean > maxYear) return false;
       return true;
     });
@@ -379,13 +411,7 @@ export function initAncientMapModule(
       })
       .on('mouseleave', tipHide)
       .on('click', (_evt, d) => {
-        selectedCode = d.code;
-        renderDetail(d);
-        renderTables(filtered);
-        dots
-          .attr('r', (x) => (x.code === selectedCode ? 8.2 : x.country === 'Ireland' ? 5.8 : 3.9))
-          .attr('stroke', (x) => (x.code === selectedCode ? 'var(--accent)' : x.country === 'Ireland' ? '#0f172a' : '#fff'))
-          .attr('stroke-width', (x) => (x.code === selectedCode ? 2.4 : x.country === 'Ireland' ? 1.1 : 0.6));
+        selectAndFocus(d.code, true);
       });
 
     const hint = document.createElement('div');
@@ -438,12 +464,54 @@ export function initAncientMapModule(
     renderTables(filtered);
   }
 
+  function selectAndFocus(code: string, pushUrl = false): void {
+    const clean = code.trim().toLowerCase();
+    const found = enriched.find((s) => s.code === code || s.code.toLowerCase() === clean);
+    if (found) {
+      selectedCode = found.code;
+      if (irelandOnly && found.country !== 'Ireland') {
+        irelandOnly = false;
+        if (ieChk) ieChk.checked = false;
+      }
+      if (groupFilter !== 'ALL' && found.group !== groupFilter) {
+        groupFilter = 'ALL';
+        branchFilter = null;
+        renderPills();
+      }
+      if (branchFilter && !sampleBranches.get(found.code)?.has(branchFilter)) {
+        branchFilter = null;
+        renderPills();
+      }
+      if (cultureFilter && sampleCulture.get(found.code) !== cultureFilter) {
+        cultureFilter = null;
+        renderCultureGrid();
+      }
+      if (!matchesMtdna(found.mtdna, mtdnaFilter)) {
+        mtdnaFilter = 'all';
+        if (mtdnaSelectEl) mtdnaSelectEl.value = 'all';
+        syncFilterResetBtn();
+      }
+      if (found.year_mean !== null && found.year_mean > maxYear) {
+        maxYear = 1600;
+        if (sliderEl) sliderEl.value = '1600';
+        if (yearLbl) yearLbl.textContent = fmtYear(maxYear);
+      }
+      renderDetail(found, false);
+      redraw();
+      if (pushUrl) onSelectSample?.(found.code);
+      return;
+    }
+    const pend = data.ancient.pending_coords.find((p) => p.code === code || p.code.toLowerCase() === clean);
+    if (pend) {
+      selectedCode = pend.code;
+      renderDetail(pend, true);
+      redraw();
+      if (pushUrl) onSelectSample?.(pend.code);
+    }
+  }
+
   function focusSample(code: string): void {
-    const found = enriched.find((s) => s.code === code);
-    if (!found) return;
-    selectedCode = found.code;
-    renderDetail(found);
-    redraw();
+    selectAndFocus(code, false);
   }
 
   // Filter buttons, two levels: lineage group, then the highlighted branches inside it. Counts are mapped burials.
@@ -561,6 +629,17 @@ export function initAncientMapModule(
   });
   searchEl?.addEventListener('input', () => {
     searchQuery = searchEl.value;
+    redraw();
+  });
+  mtdnaSelectEl?.addEventListener('change', () => {
+    mtdnaFilter = mtdnaSelectEl.value;
+    syncFilterResetBtn();
+    redraw();
+  });
+  resetFilterBtn?.addEventListener('click', () => {
+    mtdnaFilter = 'all';
+    if (mtdnaSelectEl) mtdnaSelectEl.value = 'all';
+    syncFilterResetBtn();
     redraw();
   });
 

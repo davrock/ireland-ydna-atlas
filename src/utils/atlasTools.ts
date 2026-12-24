@@ -84,9 +84,12 @@ export function wireShareButton(btnId: string): void {
 
 export function wireKeyboardShortcuts(): void {
   document.addEventListener('keydown', (ev) => {
-    const tag = (ev.target as HTMLElement | null)?.tagName || '';
-    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-    if (ev.key === '/' && !isTyping && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+    const el = ev.target as HTMLElement | null;
+    const tag = el?.tagName || '';
+    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el?.isContentEditable);
+    const isSlash = ev.key === '/' && !isTyping && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+    const isCmdK = (ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'k' && !isTyping;
+    if (isSlash || isCmdK) {
       const input = document.getElementById('atlas-lookup-input') as HTMLInputElement | null;
       if (input) {
         ev.preventDefault();

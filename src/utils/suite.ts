@@ -4,7 +4,16 @@
  */
 import { copyText, showToast, syncUrlState } from './atlasTools';
 import { resolveSnpAlias, yfullUrl } from './editorialAtlas';
-import { buildQuery, looksLikeSnp, matchClades, type AtlasId, type LineageSample } from './lineage';
+import {
+  buildQuery,
+  looksLikeSnp,
+  matchClades,
+  matchUniversalSearch,
+  type AtlasId,
+  type LineageSample,
+  type UniversalSearchBurial,
+  type UniversalSearchCountry,
+} from './lineage';
 
 const ATLASES: { id: AtlasId; slug: string; short: string; blurb: string }[] = [
   { id: 'world', slug: 'ydna-world-atlas', short: 'World', blurb: 'every major haplogroup' },
@@ -166,26 +175,56 @@ export interface SearchOptions<T extends { clade: string }> {
   examples: string[];
   /** Pool for "Surprise me". */
   surprise: string[];
+  getBurials?: () => UniversalSearchBurial[];
+  getCountries?: () => UniversalSearchCountry[];
+  onSelectBurial?: (code: string) => void;
+  onSelectCountry?: (country: UniversalSearchCountry) => void;
 }
 
 export interface CladeSearch {
   /** Open the card. Falls back through `via` when the clade itself is not in this atlas. */
   open: (clade: string, via?: string[]) => boolean;
   close: () => void;
-  /** Re-render the open card, e.g. once burials have loaded. */
+  /** Re-render the open card or search results, e.g. once burials have loaded. */
   refresh: () => void;
 }
+
+type ListItem<T extends { clade: string }> =
+  | { kind: 'clade'; item: T; aliasNote: string }
+  | { kind: 'burial'; item: UniversalSearchBurial }
+  | { kind: 'country'; item: UniversalSearchCountry };
 
 export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>): CladeSearch {
   const input = document.getElementById('atlas-lookup-input') as HTMLInputElement;
   const box = document.getElementById('atlas-lookup-results')!;
   let matches: T[] = [];
+  let listItems: ListItem<T>[] = [];
+  let viewMode: 'none' | 'list' | 'card' = 'none';
   let idx = 0;
+  let activeOpt = 0;
   let note = '';
 
-  function render(): void {
+  input.placeholder = 'Search SNPs (R-M222), burials (I2565, Rathlin), cultures (Bell Beaker), or countries…';
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-controls', 'atlas-lookup-results');
+  if (input.parentElement && !input.parentElement.classList.contains('search-input-wrap')) {
+    const wrap = document.createElement('div');
+    wrap.className = 'search-input-wrap';
+    input.parentElement.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const kbd = document.createElement('span');
+    kbd.className = 'search-kbd-hint';
+    kbd.setAttribute('aria-hidden', 'true');
+    kbd.innerHTML = '<kbd>/</kbd> <kbd>⌘K</kbd>';
+    wrap.appendChild(kbd);
+  }
+
+  function renderCard(): void {
     const c = matches[idx];
     if (!c) return;
+    viewMode = 'card';
+    box.removeAttribute('role');
+    input.removeAttribute('aria-activedescendant');
     const m = o.model(c);
     const picks =
       matches.length > 1
@@ -198,7 +237,7 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
       b.addEventListener('click', () => {
         idx = Number(b.dataset.i);
         note = '';
-        render();
+        renderCard();
       }),
     );
     box.querySelectorAll<HTMLButtonElement>('[data-cc-act]').forEach((b) =>
@@ -218,33 +257,155 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
     box.querySelector('[data-cc="image"]')?.addEventListener('click', () => void saveCardImage(m));
   }
 
+  function updateActiveOption(): void {
+    const opts = box.querySelectorAll<HTMLElement>('[role="option"]');
+    opts.forEach((el, i) => {
+      const sel = i === activeOpt;
+      el.setAttribute('aria-selected', String(sel));
+      if (sel) {
+        input.setAttribute('aria-activedescendant', el.id);
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function activateOption(pos: number): void {
+    const item = listItems[pos];
+    if (!item) return;
+    if (item.kind === 'clade') {
+      matches = [item.item];
+      idx = 0;
+      note = item.aliasNote;
+      input.value = item.item.clade;
+      renderCard();
+      syncUrlState(null, item.item.clade);
+      focusCard();
+    } else if (item.kind === 'burial') {
+      close();
+      o.onSelectBurial?.(item.item.code);
+    } else if (item.kind === 'country') {
+      close();
+      o.onSelectCountry?.(item.item);
+    }
+  }
+
+  function renderListbox(
+    res: { clades: T[]; burials: UniversalSearchBurial[]; countries: UniversalSearchCountry[] },
+    aliasNote: string,
+  ): void {
+    viewMode = 'list';
+    listItems = [];
+    const sections: string[] = [];
+
+    if (res.clades.length) {
+      const rows = res.clades
+        .map((c) => {
+          const i = listItems.length;
+          listItems.push({ kind: 'clade', item: c, aliasNote: i === 0 ? aliasNote : '' });
+          const cls = i === activeOpt ? 'usearch-opt' : 'usearch-opt';
+          return `<button type="button" role="option" id="usearch-opt-${i}" class="${cls}" aria-selected="${i === activeOpt}" data-opt="${i}">
+            <span class="usearch-main"><strong>${esc(c.clade)}</strong>${i === 0 && aliasNote ? ` <span class="usearch-alias">${aliasNote}</span>` : ''}</span>
+            <span class="usearch-meta">${o.testersOf(c).toLocaleString()} tested</span>
+          </button>`;
+        })
+        .join('');
+      sections.push(`<div class="usearch-group"><div class="usearch-cat">Y-DNA Clades (${res.clades.length})</div>${rows}</div>`);
+    }
+
+    if (res.burials.length) {
+      const rows = res.burials
+        .map((b) => {
+          const i = listItems.length;
+          listItems.push({ kind: 'burial', item: b });
+          const sub = [year(b.year_mean), b.site || '', b.country || '', b.culture || ''].filter(Boolean).join(' · ');
+          return `<button type="button" role="option" id="usearch-opt-${i}" class="usearch-opt" aria-selected="${i === activeOpt}" data-opt="${i}">
+            <span class="usearch-main"><strong>${esc(b.name)}</strong> <code>${esc(b.code)}</code> &middot; <code>${esc(b.haplogroup)}</code></span>
+            <span class="usearch-meta">${esc(sub)}</span>
+          </button>`;
+        })
+        .join('');
+      sections.push(`<div class="usearch-group"><div class="usearch-cat">Ancient DNA Burials (${res.burials.length})</div>${rows}</div>`);
+    }
+
+    if (res.countries.length) {
+      const rows = res.countries
+        .map((g) => {
+          const i = listItems.length;
+          listItems.push({ kind: 'country', item: g });
+          const meta = [g.topClade ? `Top: ${g.topClade}` : '', g.testers ? `${g.testers.toLocaleString()} kits` : '']
+            .filter(Boolean)
+            .join(' · ');
+          return `<button type="button" role="option" id="usearch-opt-${i}" class="usearch-opt" aria-selected="${i === activeOpt}" data-opt="${i}">
+            <span class="usearch-main"><strong>${esc(g.country)}</strong></span>
+            <span class="usearch-meta">${esc(meta || 'View country prevalence')}</span>
+          </button>`;
+        })
+        .join('');
+      sections.push(`<div class="usearch-group"><div class="usearch-cat">Countries (${res.countries.length})</div>${rows}</div>`);
+    }
+
+    box.setAttribute('role', 'listbox');
+    box.setAttribute('aria-label', 'Universal search results');
+    box.innerHTML = `<div class="usearch-box">${sections.join('')}<div class="usearch-foot"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate &middot; <kbd>Enter</kbd> open &middot; <kbd>Esc</kbd> close</span></div></div>`;
+    box.hidden = false;
+    updateActiveOption();
+    box.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) => {
+      b.addEventListener('click', () => activateOption(Number(b.dataset.opt)));
+    });
+  }
+
   function search(raw: string): void {
     const q = raw.trim();
     idx = 0;
+    activeOpt = 0;
     note = '';
     if (!q) {
       matches = [];
+      listItems = [];
+      viewMode = 'none';
       box.hidden = true;
+      box.removeAttribute('role');
+      input.removeAttribute('aria-activedescendant');
       return;
     }
     const alias = resolveSnpAlias(q);
-    matches = matchClades(o.clades, alias.canonical || q);
-    if (matches.length) {
-      if (alias.aliasUsed) {
-        note = `${esc(alias.aliasUsed)} is another name for <b>${esc(alias.canonical!)}</b>.`;
-        matches = matches.slice(0, 1);
-      }
-      render();
+    const aliasNote = alias.aliasUsed ? `${esc(alias.aliasUsed)} is another name for <b>${esc(alias.canonical!)}</b>.` : '';
+    const burials = o.getBurials ? o.getBurials() : [];
+    const countries = o.getCountries ? o.getCountries() : [];
+    const universal = matchUniversalSearch(q, o.clades, burials, countries, alias.canonical);
+    if (alias.aliasUsed && universal.clades.length) {
+      universal.clades = universal.clades.slice(0, 1);
+    }
+
+    const totalHits = universal.clades.length + universal.burials.length + universal.countries.length;
+    if (universal.clades.length === 1 && universal.burials.length === 0 && universal.countries.length === 0) {
+      matches = universal.clades;
+      note = aliasNote;
+      renderCard();
       return;
     }
+    if (totalHits > 0) {
+      matches = universal.clades;
+      renderListbox(universal, aliasNote);
+      return;
+    }
+
+    viewMode = 'none';
+    listItems = [];
+    box.removeAttribute('role');
+    input.removeAttribute('aria-activedescendant');
     box.innerHTML = notFoundHtml(q, o.current, o.scope, alias.canonical, o.examples);
     box.hidden = false;
     box.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', () => commit(b.dataset.pick!)));
   }
 
   function close(): void {
+    viewMode = 'none';
+    listItems = [];
     box.hidden = true;
     box.innerHTML = '';
+    box.removeAttribute('role');
+    input.removeAttribute('aria-activedescendant');
     matches = [];
     input.value = '';
   }
@@ -257,17 +418,45 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
 
   function commit(q: string): void {
     input.value = q;
-    search(q);
-    if (matches[idx]) {
-      syncUrlState(null, matches[idx].clade);
+    const alias = resolveSnpAlias(q.trim());
+    const cladeHits = matchClades(o.clades, alias.canonical || q.trim());
+    if (cladeHits.length) {
+      matches = alias.aliasUsed ? cladeHits.slice(0, 1) : cladeHits;
+      idx = 0;
+      note = alias.aliasUsed ? `${esc(alias.aliasUsed)} is another name for <b>${esc(alias.canonical!)}</b>.` : '';
+      renderCard();
+      syncUrlState(null, matches[0].clade);
       focusCard();
+      return;
     }
+    search(q);
   }
 
   input.addEventListener('input', () => search(input.value));
   input.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') close();
-    else if (ev.key === 'Enter' && input.value.trim()) {
+    if (ev.key === 'Escape') {
+      close();
+      return;
+    }
+    if (viewMode === 'list' && listItems.length > 0) {
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        activeOpt = (activeOpt + 1) % listItems.length;
+        updateActiveOption();
+        return;
+      }
+      if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        activeOpt = (activeOpt - 1 + listItems.length) % listItems.length;
+        updateActiveOption();
+        return;
+      }
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        activateOption(activeOpt);
+        return;
+      }
+    } else if (ev.key === 'Enter' && input.value.trim()) {
       ev.preventDefault();
       if (matches[idx]) {
         syncUrlState(null, matches[idx].clade);
@@ -291,7 +480,7 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
         matches = [hit];
         idx = 0;
         note = i > 0 ? `<b>${esc(clade)}</b> is too small to be mapped in this atlas, so this is its closest mapped ancestor.` : '';
-        render();
+        renderCard();
         return true;
       }
       input.value = clade;
@@ -300,7 +489,9 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
     },
     close,
     refresh() {
-      if (!box.hidden && matches[idx]) render();
+      if (box.hidden) return;
+      if (viewMode === 'card' && matches[idx]) renderCard();
+      else if (input.value.trim()) search(input.value);
     },
   };
 }

@@ -229,3 +229,105 @@ export function matchClades<T extends { clade: string }>(all: T[], query: string
   }
   return [...exact, ...prefix].slice(0, limit);
 }
+
+export interface UniversalSearchBurial {
+  code: string;
+  name: string;
+  haplogroup: string;
+  year_mean: number | null;
+  country?: string | null;
+  site?: string | null;
+  culture?: string | null;
+  mtdna?: string | null;
+}
+
+export interface UniversalSearchCountry {
+  country: string;
+  topClade?: string;
+  testers?: number;
+}
+
+export interface UniversalSearchResults<
+  C extends { clade: string },
+  B extends UniversalSearchBurial,
+  G extends UniversalSearchCountry,
+> {
+  clades: C[];
+  burials: B[];
+  countries: G[];
+}
+
+/**
+ * Categorized instant search across SNPs/clades (with optional alias canonicalization),
+ * ancient DNA burials (ID, name, site, culture, country, haplogroup, mtDNA), and countries.
+ */
+export function matchUniversalSearch<
+  C extends { clade: string },
+  B extends UniversalSearchBurial,
+  G extends UniversalSearchCountry,
+>(
+  query: string,
+  clades: C[],
+  burials: B[],
+  countries: G[],
+  aliasCanonical?: string | null,
+  limits: { clades?: number; burials?: number; countries?: number } = {},
+): UniversalSearchResults<C, B, G> {
+  const q = query.trim().toLowerCase();
+  if (!q) return { clades: [], burials: [], countries: [] };
+
+  const cladeLim = limits.clades ?? 6;
+  const burialLim = limits.burials ?? 5;
+  const countryLim = limits.countries ?? 4;
+
+  const cladeHits = matchClades(clades, aliasCanonical || q, cladeLim);
+
+  const burialExact: B[] = [];
+  const burialPrefix: B[] = [];
+  const burialSub: B[] = [];
+  for (const b of burials) {
+    const codeL = b.code.toLowerCase();
+    const nameL = b.name.toLowerCase();
+    const siteL = (b.site || '').toLowerCase();
+    const cultL = (b.culture || '').toLowerCase();
+    const countryL = (b.country || '').toLowerCase();
+    const hgL = b.haplogroup.toLowerCase();
+    const mtL = (b.mtdna || '').toLowerCase();
+    if (codeL === q || nameL === q) {
+      burialExact.push(b);
+    } else if (
+      codeL.startsWith(q) ||
+      nameL.startsWith(q) ||
+      siteL.startsWith(q) ||
+      cultL.startsWith(q)
+    ) {
+      burialPrefix.push(b);
+    } else if (
+      q.length >= 2 &&
+      (codeL.includes(q) ||
+        nameL.includes(q) ||
+        siteL.includes(q) ||
+        cultL.includes(q) ||
+        countryL.includes(q) ||
+        hgL === q ||
+        mtL === q)
+    ) {
+      burialSub.push(b);
+    }
+  }
+  const sortOldest = (x: B, y: B) => (x.year_mean ?? 9999) - (y.year_mean ?? 9999);
+  burialPrefix.sort(sortOldest);
+  burialSub.sort(sortOldest);
+  const burialHits = [...burialExact, ...burialPrefix, ...burialSub].slice(0, burialLim);
+
+  const countryExact: G[] = [];
+  const countryPrefix: G[] = [];
+  for (const g of countries) {
+    const cL = g.country.toLowerCase();
+    if (cL === q) countryExact.push(g);
+    else if (q.length >= 2 && cL.startsWith(q)) countryPrefix.push(g);
+  }
+  const countryHits = [...countryExact, ...countryPrefix].slice(0, countryLim);
+
+  return { clades: cladeHits, burials: burialHits, countries: countryHits };
+}
