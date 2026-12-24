@@ -13,6 +13,9 @@ import {
   csvCell,
   buildCsv,
   buildAggregateJson,
+  analyzeAncientSites,
+  summarizeAncientEras,
+  resolveNearestCladeForBurial,
 } from '../src/utils/lineage.ts';
 import { resolveSnpAlias } from '../src/utils/editorialAtlas.ts';
 
@@ -190,4 +193,34 @@ test('csvCell, buildCsv, and buildAggregateJson produce safe reproducible export
   assert.equal(pkg._provenance.zero_pii, true);
   assert.equal(pkg._provenance.discover_version, '2026.11.29');
   assert.equal(pkg.data.rows, 2);
+});
+
+test('analyzeAncientSites, summarizeAncientEras, and resolveNearestCladeForBurial work accurately', () => {
+  const samplePool = [
+    { code: 's1', name: 'Burial 1', haplogroup: 'R-M269', groupKey: 'R-M343', groupLabel: 'R1b', color: '#2563eb', year_mean: -2400, country: 'Austria', site: 'Mödling', culture: 'Bell Beaker', mtdna: 'H', lat: 48.08, lon: 16.28, ancestors: ['R-M269', 'R-M343', 'A-PR2921'] },
+    { code: 's2', name: 'Burial 2', haplogroup: 'G-L140', groupKey: 'G-M201', groupLabel: 'G', color: '#16a34a', year_mean: -2300, country: 'Austria', site: 'Mödling', culture: 'Bell Beaker', mtdna: 'U5', lat: null, lon: null, ancestors: ['G-L140', 'G-M201', 'A-PR2921'] },
+    { code: 's3', name: 'Burial 3', haplogroup: 'I-M253', groupKey: 'I-M253', groupLabel: 'I1', color: '#0284c7', year_mean: 600, country: 'Sweden', site: 'Uppsala', culture: 'Vendel', mtdna: 'J', lat: 59.86, lon: 17.64, ancestors: ['I-M253', 'A-PR2921'] },
+    { code: 's4', name: 'Burial 4', haplogroup: 'I-M253', groupKey: 'I-M253', groupLabel: 'I1', color: '#0284c7', year_mean: 700, country: 'Sweden', site: 'Uppsala', culture: 'Vendel', mtdna: 'J', lat: 59.86, lon: 17.64, ancestors: ['I-M253', 'A-PR2921'] },
+    { code: 's5', name: 'Unknown Site', haplogroup: 'R-L21', groupKey: 'R-M343', groupLabel: 'R1b', color: '#2563eb', year_mean: -1500, country: 'Ireland', site: 'Unknown' },
+    { code: 's6', name: 'Unknown Site 2', haplogroup: 'I-M223', groupKey: 'I-P215', groupLabel: 'I2', color: '#0d9488', year_mean: -1400, country: 'Ireland', site: '' },
+    { code: 's7', name: 'Paleo', haplogroup: 'CT-M168', groupKey: 'A-PR2921', groupLabel: 'Basal', color: '#475569', year_mean: -32000, country: 'Siberia', site: 'Ust-Ishim' },
+  ];
+  const avail = new Set(['R-M343', 'G-M201', 'I-M253', 'A-PR2921']);
+  const multi = analyzeAncientSites(samplePool, { minSamples: 2, multiCladeOnly: true, availableClades: avail });
+  assert.equal(multi.length, 1);
+  assert.equal(multi[0].site, 'Mödling');
+  assert.equal(multi[0].distinctGroups, 2);
+  assert.equal(multi[0].geocodedSampleCode, 's1');
+  assert.deepEqual(multi[0].topCompareClades, ['G-M201', 'R-M343']);
+
+  const all = analyzeAncientSites(samplePool, { minSamples: 2, multiCladeOnly: false, availableClades: avail });
+  assert.equal(all.length, 2);
+
+  const eras = summarizeAncientEras(samplePool);
+  assert.deepEqual(eras.map((e) => e.id), ['paleolithic', 'bronze', 'medieval']);
+  assert.equal(eras.find((e) => e.id === 'bronze')?.count, 4);
+
+  assert.equal(resolveNearestCladeForBurial({ haplogroup: 'R-M269', ancestors: ['R-M269', 'R-M343', 'A-PR2921'] }, avail), 'R-M343');
+  assert.equal(resolveNearestCladeForBurial({ haplogroup: 'I-M253', ancestors: ['I-M253'] }, avail), 'I-M253');
+  assert.equal(resolveNearestCladeForBurial({ haplogroup: 'Z-999', ancestors: ['Z-999'] }, avail), null);
 });

@@ -258,3 +258,92 @@ html[data-theme="dusk"] .usearch-box { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35
   padding: 0.22rem 0.62rem;
   font-size: 0.78rem;
 }
+
+/* Ancient DNA Co-Occurrence & Multi-Clade Site Explorer (Cycle 3) */
+.anc-sites-explorer {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+.anc-era-wrap {
+  margin-bottom: 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+.anc-era-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.45rem;
+}
+.anc-era-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 54px;
+}
+.anc-era-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.anc-era-btn:focus-visible, .anc-multi-toggle:focus-visible, .anc-coburial-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.anc-era-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.35rem; font-size: 0.84rem; }
+.anc-era-count { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.anc-era-sub { display: inline-flex; align-items: center; gap: 0.32rem; font-size: 0.75rem; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anc-era-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.anc-sites-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.75rem; margin-bottom: 0.75rem; }
+.anc-sites-head > div:first-child { flex: 1 1 320px; min-width: 0; }
+.anc-sites-toolbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.45rem; flex: none; }
+.anc-sites-toolbar input[type="search"] { min-height: 34px; width: 190px; padding: 0.25rem 0.65rem; font-size: 0.82rem; }
+.anc-sites-toolbar .export-btn { min-height: 34px; white-space: nowrap; }
+.anc-multi-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.anc-sites-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+.anc-site-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem 0.88rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  min-width: 0;
+}
+.anc-site-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.35rem; font-size: 0.92rem; }
+.anc-site-badges { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.anc-site-meta { font-size: 0.78rem; color: var(--ink-muted); }
+.site-clade-bar { display: flex; height: 9px; border-radius: 5px; overflow: hidden; background: var(--border); }
+.site-clade-bar span { display: block; height: 100%; }
+.site-clade-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.65rem; font-size: 0.75rem; color: var(--ink-muted); }
+.site-clade-chip { display: inline-flex; align-items: center; gap: 0.28rem; }
+.site-clade-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.anc-site-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: auto; padding-top: 0.2rem; }
+.anc-site-actions button { min-height: 32px; padding: 0.22rem 0.62rem; font-size: 0.78rem; }
+.anc-sites-more-wrap { margin-top: 0.75rem; text-align: center; }
+.anc-deep-links { margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.55rem; }
+.anc-deep-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.anc-deep-actions a, .anc-deep-actions button { min-height: 32px; font-size: 0.8rem; }
+.anc-coburials { font-size: 0.8rem; }
+.anc-coburial-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.anc-coburial-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.anc-coburial-chip:hover { border-color: var(--accent); color: var(--accent); }
+.anc-coburial-chip i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.anc-coburial-chip span { color: var(--ink-faint); font-family: var(--font-mono); font-size: 0.72rem; }
+@media (max-width: 720px) {
+  .anc-sites-grid { grid-template-columns: minmax(0, 1fr); }
+  .anc-sites-toolbar { width: 100%; flex-wrap: wrap; }
+  .anc-sites-toolbar input[type="search"] { width: 100%; max-width: none; flex: 1 1 100%; }
+  .anc-era-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

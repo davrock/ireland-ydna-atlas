@@ -273,6 +273,235 @@ export function buildAggregateJson(meta: AggregateJsonMeta, data: unknown): Reco
   };
 }
 
+export interface AncientInsightSample {
+  code: string;
+  name: string;
+  haplogroup: string;
+  groupKey: string;
+  groupLabel: string;
+  color: string;
+  year_mean: number | null;
+  country?: string | null;
+  site?: string | null;
+  culture?: string | null;
+  mtdna?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  ancestors?: string[];
+  mrca?: string;
+}
+
+export interface AncientSiteSummary {
+  siteKey: string;
+  site: string;
+  country: string;
+  totalSamples: number;
+  distinctGroups: number;
+  distinctHaplogroups: number;
+  minYear: number | null;
+  maxYear: number | null;
+  groups: { key: string; label: string; color: string; count: number }[];
+  cultures: string[];
+  mtdnaCount: number;
+  geocodedSampleCode: string;
+  sampleCodes: string[];
+  topCompareClades: string[];
+}
+
+const UNKNOWN_SITE_RE = /^(unknown|n\/a|na|none|—|-|\?)$/i;
+
+function normalizeSitePart(val: string | null | undefined): string {
+  return (val ?? '').trim();
+}
+
+export function resolveNearestCladeForBurial(
+  sample: { haplogroup: string; mrca?: string; ancestors?: string[] },
+  availableClades: Set<string>,
+): string | null {
+  if (sample.haplogroup && availableClades.has(sample.haplogroup)) return sample.haplogroup;
+  if (sample.mrca && availableClades.has(sample.mrca)) return sample.mrca;
+  if (sample.ancestors && sample.ancestors.length) {
+    const chain = orientRootFirst(sample.ancestors, sample.haplogroup);
+    for (let i = chain.length - 1; i >= 0; i--) {
+      if (availableClades.has(chain[i])) return chain[i];
+    }
+  }
+  return null;
+}
+
+/**
+ * Groups ancient DNA burials by archaeological (site, country) to surface multi-burial
+ * and multi-clade cemeteries, co-occurrence breakdowns, and MRCA comparison pairs.
+ */
+export function analyzeAncientSites(
+  samples: AncientInsightSample[],
+  opts: { minSamples?: number; multiCladeOnly?: boolean; limit?: number; availableClades?: Set<string> } = {},
+): AncientSiteSummary[] {
+  const minSamples = opts.minSamples ?? 2;
+  const multiCladeOnly = opts.multiCladeOnly ?? false;
+  const limit = opts.limit ?? 24;
+  const available = opts.availableClades;
+
+  const grouped = new Map<string, { site: string; country: string; items: AncientInsightSample[] }>();
+  for (const s of samples) {
+    const site = normalizeSitePart(s.site);
+    if (!site || UNKNOWN_SITE_RE.test(site)) continue;
+    const country = normalizeSitePart(s.country) || 'Unspecified';
+    const key = `${site.toLowerCase()}||${country.toLowerCase()}`;
+    let bucket = grouped.get(key);
+    if (!bucket) {
+      bucket = { site, country, items: [] };
+      grouped.set(key, bucket);
+    }
+    bucket.items.push(s);
+  }
+
+  const out: AncientSiteSummary[] = [];
+  for (const [siteKey, { site, country, items }] of grouped) {
+    if (items.length < minSamples) continue;
+    const sorted = [...items].sort((a, b) => (a.year_mean ?? 99999) - (b.year_mean ?? 99999));
+
+    const groupCounts = new Map<string, { key: string; label: string; color: string; count: number }>();
+    const hgs = new Set<string>();
+    const cultCounts = new Map<string, number>();
+    const mtdnas = new Set<string>();
+    const years: number[] = [];
+    const compareCounts = new Map<string, number>();
+
+    for (const s of sorted) {
+      if (s.haplogroup) hgs.add(s.haplogroup);
+      if (s.year_mean !== null && Number.isFinite(s.year_mean)) years.push(s.year_mean);
+      const gk = s.groupKey || s.haplogroup || 'Other';
+      const existing = groupCounts.get(gk);
+      if (existing) existing.count += 1;
+      else groupCounts.set(gk, { key: gk, label: s.groupLabel || gk, color: s.color || '#64748b', count: 1 });
+      const cult = normalizeSitePart(s.culture);
+      if (cult && !UNKNOWN_SITE_RE.test(cult)) cultCounts.set(cult, (cultCounts.get(cult) ?? 0) + 1);
+      const mt = normalizeSitePart(s.mtdna);
+      if (mt && !UNKNOWN_SITE_RE.test(mt)) mtdnas.add(mt);
+
+      let cmpKey: string | null = null;
+      if (available) {
+        if (available.has(s.groupKey)) cmpKey = s.groupKey;
+        else cmpKey = resolveNearestCladeForBurial(s, available);
+      } else if (s.groupKey) {
+        cmpKey = s.groupKey;
+      } else if (s.haplogroup) {
+        cmpKey = s.haplogroup;
+      }
+      if (cmpKey) compareCounts.set(cmpKey, (compareCounts.get(cmpKey) ?? 0) + 1);
+    }
+
+    const groups = [...groupCounts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    if (multiCladeOnly && hgs.size < 2 && groups.length < 2) continue;
+
+    const cultures = [...cultCounts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 3)
+      .map(([c]) => c);
+
+    const geoSample = sorted.find(
+      (s) => typeof s.lat === 'number' && Number.isFinite(s.lat) && typeof s.lon === 'number' && Number.isFinite(s.lon),
+    );
+    const topCompareClades = [...compareCounts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 2)
+      .map(([c]) => c);
+
+    out.push({
+      siteKey,
+      site,
+      country,
+      totalSamples: sorted.length,
+      distinctGroups: groups.length,
+      distinctHaplogroups: hgs.size,
+      minYear: years.length ? Math.min(...years) : null,
+      maxYear: years.length ? Math.max(...years) : null,
+      groups,
+      cultures,
+      mtdnaCount: mtdnas.size,
+      geocodedSampleCode: (geoSample ?? sorted[0]).code,
+      sampleCodes: sorted.map((s) => s.code),
+      topCompareClades,
+    });
+  }
+
+  out.sort(
+    (a, b) =>
+      b.totalSamples - a.totalSamples ||
+      b.distinctGroups - a.distinctGroups ||
+      b.distinctHaplogroups - a.distinctHaplogroups ||
+      a.site.localeCompare(b.site),
+  );
+  return out.slice(0, limit);
+}
+
+export interface AncientEraBucket {
+  id: 'paleolithic' | 'mesolithic' | 'neolithic' | 'bronze' | 'iron' | 'medieval';
+  label: string;
+  count: number;
+  jumpYear: number;
+  minYear: number;
+  maxYear: number;
+  topGroupLabel: string;
+  topGroupColor: string;
+}
+
+const ERA_DEFS: { id: AncientEraBucket['id']; label: string; min: number; max: number; jumpYear: number }[] = [
+  { id: 'paleolithic', label: 'Paleolithic', min: -Infinity, max: -10000, jumpYear: -10000 },
+  { id: 'mesolithic', label: 'Mesolithic', min: -10000, max: -4000, jumpYear: -4000 },
+  { id: 'neolithic', label: 'Neolithic', min: -4000, max: -2500, jumpYear: -2500 },
+  { id: 'bronze', label: 'Bronze Age', min: -2500, max: -800, jumpYear: -800 },
+  { id: 'iron', label: 'Iron Age', min: -800, max: 400, jumpYear: 400 },
+  { id: 'medieval', label: 'Medieval & Later', min: 400, max: Infinity, jumpYear: 1600 },
+];
+
+/** Bins dated ancient burials into 6 archaeological eras with dominant Y-DNA lineage labels. */
+export function summarizeAncientEras(samples: AncientInsightSample[]): AncientEraBucket[] {
+  const buckets = new Map<AncientEraBucket['id'], AncientInsightSample[]>();
+  for (const s of samples) {
+    if (s.year_mean === null || !Number.isFinite(s.year_mean)) continue;
+    const def = ERA_DEFS.find((d) => s.year_mean! > d.min && s.year_mean! <= d.max);
+    if (!def) continue;
+    let arr = buckets.get(def.id);
+    if (!arr) {
+      arr = [];
+      buckets.set(def.id, arr);
+    }
+    arr.push(s);
+  }
+
+  const out: AncientEraBucket[] = [];
+  for (const def of ERA_DEFS) {
+    const arr = buckets.get(def.id);
+    if (!arr || !arr.length) continue;
+    const counts = new Map<string, { label: string; color: string; count: number }>();
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const s of arr) {
+      const y = s.year_mean!;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      const gk = s.groupKey || s.haplogroup;
+      const prev = counts.get(gk);
+      if (prev) prev.count += 1;
+      else counts.set(gk, { label: s.groupLabel || gk, color: s.color || '#64748b', count: 1 });
+    }
+    const top = [...counts.values()].sort((a, b) => b.count - a.count)[0];
+    out.push({
+      id: def.id,
+      label: def.label,
+      count: arr.length,
+      jumpYear: def.jumpYear,
+      minYear: minY,
+      maxYear: maxY,
+      topGroupLabel: top ? top.label : '—',
+      topGroupColor: top ? top.color : '#64748b',
+    });
+  }
+  return out;
+}
+
 export interface UniversalSearchBurial {
   code: string;
   name: string;

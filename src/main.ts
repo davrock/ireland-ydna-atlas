@@ -124,12 +124,45 @@ function loadAncientMap(): Promise<import('./charts/ancientMap').AncientMapContr
   if (!ancientMapPromise) {
     ancientMapPromise = (async () => {
       await restLoadedPromise;
-      const mod = await import('./charts/ancientMap');
+      const [mod, insMod] = await Promise.all([import('./charts/ancientMap'), import('./utils/ancientInsights')]);
       const ctrl = await mod.initAncientMapModule(DATA, tipApi.showTip, tipApi.hideTip, (sampleCode) => {
         activeSample = sampleCode;
         if (activeTab === 'ancient') syncUrlState('ancient', null, { sample: activeSample });
       });
       mapCtrl = ctrl;
+      const allSamples = [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords].map((s) => ({
+        code: s.code,
+        name: s.name,
+        haplogroup: s.haplogroup,
+        groupKey: s.mrca || s.group,
+        groupLabel: s.group,
+        color: s.color,
+        year_mean: s.year_mean,
+        country: s.country,
+        site: s.site,
+        culture: s.culture,
+        mtdna: s.mtdna,
+        lat: s.lat,
+        lon: s.lon,
+        mrca: s.mrca,
+      }));
+      insMod.mountAncientInsights({
+        atlasId: 'ireland-ydna',
+        samples: allSamples,
+        availableClades: new Set(DATA.lookup.map((c) => c.clade)),
+        sliderId: 'anc-year-slider',
+        onFocusSample: (code) => ctrl.focusSample(code),
+        onComparePair: (a, b) => {
+          switchTab('compare');
+          compareCtrl?.setPair(a, b, true);
+          document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        onCompareSingle: (a) => {
+          switchTab('compare');
+          compareCtrl?.setPair(a, '', true);
+          document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+      });
       document.body.dataset.ancientReady = 'true';
       return ctrl;
     })().catch((err) => {
