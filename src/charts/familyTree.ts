@@ -16,6 +16,8 @@ export interface FamilyTreeOptions {
   hideTip: () => void;
   /** Open the full Irish profile of a branch (the router tab). */
   openProfile: (clade: string) => void;
+  /** Open the MRCA Comparator pre-populated with this clade. */
+  onCompare?: (clade: string) => void;
   /** Called with the branch the reader picked, for the address bar. */
   onSelect?: (clade: string) => void;
 }
@@ -237,6 +239,7 @@ export function initFamilyTreeModule(
         ${drawnParent ? `<button type="button" class="btn-secondary" data-zoom="${escapeHtml(drawnParent)}">&uarr; Zoom Out to ${escapeHtml(drawnParent === model.root ? 'All lines' : drawnParent)}</button>` : ''}
         <button type="button" class="btn-primary" data-profile="${escapeHtml(n.clade)}">Full Irish profile</button>
         ${hasCladePage(n) ? `<a class="btn-ghost" href="./clade/${encodeURIComponent(n.clade)}/">Branch page</a>` : ''}
+        ${opts.onCompare ? `<button type="button" class="btn-ghost" data-compare="${escapeHtml(n.clade)}">Compare MRCA</button>` : ''}
         <a class="btn-ghost" href="${escapeHtml(n.discover_url)}" target="_blank" rel="noopener">FTDNA Discover &nearr;</a>
       </div>
     `;
@@ -244,6 +247,7 @@ export function initFamilyTreeModule(
       b.addEventListener('click', () => zoomToClade(b.dataset.zoom!, true));
     });
     detailEl!.querySelector<HTMLButtonElement>('[data-profile]')?.addEventListener('click', () => opts.openProfile(n.clade));
+    detailEl!.querySelector<HTMLButtonElement>('[data-compare]')?.addEventListener('click', () => opts.onCompare?.(n.clade));
   }
 
   function tipHtml(c: string): string {

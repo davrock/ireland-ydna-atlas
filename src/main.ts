@@ -191,6 +191,11 @@ function ensureTree(): void {
       showTip: tipApi.showTip,
       hideTip: tipApi.hideTip,
       openProfile: openCladeInRouter,
+      onCompare: (clade) => {
+        switchTab('compare');
+        compareCtrl?.setPair(clade, '', true);
+        document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
       onSelect: (clade) => {
         treeClade = clade || null;
         if (treeClade) setSuiteClade(treeClade, paths.get(treeClade) ?? []);
@@ -340,6 +345,7 @@ function renderRouter(): void {
   }
 
   if (resultEl && item) {
+    const lookupSet = new Set(DATA.lookup.map((x) => x.clade));
     const chain = (paths.get(item.clade) ?? [item.clade]).slice(-11);
     const nearest = findNearestBurials(paths.get(item.clade) ?? [item.clade], DATA.ancient.geocoded, (k) => paths.get(k), 5);
     const hasLongGap = (item.bottleneck_yrs ?? 0) >= 600;
@@ -362,13 +368,20 @@ function renderRouter(): void {
             </p>
           </div>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-            <a class="btn-secondary" href="${escapeHtml(item.discover_url)}" target="_blank" rel="noopener">Open in Discover &nearr;</a>
+            <a class="btn-secondary" href="./clade/${encodeURIComponent(item.clade)}/">Clade page</a>
+            <button type="button" class="btn-ghost" id="router-compare-btn">Compare MRCA</button>
+            <a class="btn-ghost" href="${escapeHtml(item.discover_url)}" target="_blank" rel="noopener">Open in Discover &nearr;</a>
             <a class="btn-ghost" href="${escapeHtml(yfullUrl(item.clade))}" target="_blank" rel="noopener">YFull &nearr;</a>
           </div>
         </div>
 
         <div class="ie-chain">
-          ${chain.map((step, i) => `${i > 0 ? '<span>&rsaquo;</span>' : ''}<span class="step ${step === item.clade ? 'current' : ''}">${escapeHtml(step)}</span>`).join('')}
+          ${chain.map((step, i) => {
+            const sep = i > 0 ? '<span>&rsaquo;</span>' : '';
+            if (step === item.clade) return `${sep}<span class="step current">${escapeHtml(step)}</span>`;
+            if (lookupSet.has(step)) return `${sep}<button type="button" class="step step-btn" data-router-clade="${escapeHtml(step)}">${escapeHtml(step)}</button>`;
+            return `${sep}<span class="step">${escapeHtml(step)}</span>`;
+          }).join('')}
         </div>
 
         ${
@@ -379,7 +392,7 @@ function renderRouter(): void {
 
         ${
           nearest
-            ? `<div style="margin-bottom:0.9rem;"><h4 style="margin:0;">Closest Ancient Burials in Ireland and the North Atlantic</h4><p class="muted" style="margin:0.2rem 0 0;font-size:0.86rem;">${nearest.total.toLocaleString()} share <code>${escapeHtml(nearest.shared)}</code>${nearest.total > nearest.samples.length ? `. The oldest ${nearest.samples.length}:` : ':'}</p><ul class="ie-burials">${nearest.samples.map((s) => `<li><strong>${escapeHtml(s.name)}</strong>, ${fmtYear(s.year_mean)}, ${escapeHtml(s.site)}, ${escapeHtml(s.country)}</li>`).join('')}</ul></div>`
+            ? `<div style="margin-bottom:0.9rem;"><h4 style="margin:0;">Closest Ancient Burials in Ireland and the North Atlantic</h4><p class="muted" style="margin:0.2rem 0 0;font-size:0.86rem;">${nearest.total.toLocaleString()} share <code>${escapeHtml(nearest.shared)}</code>${nearest.total > nearest.samples.length ? `. The oldest ${nearest.samples.length}:` : ':'}</p><ul class="ie-burials">${nearest.samples.map((s) => `<li><button type="button" class="clade-link-btn" data-burial-code="${escapeHtml(s.code)}">${escapeHtml(s.name)}</button>, ${fmtYear(s.year_mean)}, ${escapeHtml(s.site)}, ${escapeHtml(s.country)}</li>`).join('')}</ul></div>`
             : ''
         }
 
@@ -423,6 +436,23 @@ function renderRouter(): void {
         </div>
       </div>
     `;
+    resultEl.querySelector<HTMLButtonElement>('#router-compare-btn')?.addEventListener('click', () => {
+      switchTab('compare');
+      compareCtrl?.setPair(item.clade, '', true);
+      document.getElementById('panel-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    resultEl.querySelectorAll<HTMLButtonElement>('[data-router-clade]').forEach((b) => {
+      b.addEventListener('click', () => openCladeInRouter(b.dataset.routerClade!));
+    });
+    resultEl.querySelectorAll<HTMLButtonElement>('[data-burial-code]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const code = b.dataset.burialCode!;
+        activeSample = code;
+        switchTab('ancient');
+        void loadAncientMap().then((m) => m?.focusSample(code));
+        document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
   }
 
   if (dirCountEl) dirCountEl.textContent = String(DATA.router_projects.length);

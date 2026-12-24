@@ -3154,18 +3154,31 @@ html[data-theme="dusk"] #str-conv-matrix svg text[fill="#52606d" i] {
   font-size: 0.82rem;
   font-family: var(--font-mono);
 }
-.ie-chain span.step {
+.ie-chain span.step,
+.ie-chain button.step {
   padding: 0.16rem 0.45rem;
   border-radius: 5px;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--ink);
+  font: inherit;
+}
+.ie-chain button.step-btn {
+  cursor: pointer;
+}
+.ie-chain button.step-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: underline;
 }
 .ie-chain span.step.current {
   background: var(--accent);
   color: #fff;
   border-color: var(--accent);
   font-weight: 700;
+}
+html[data-theme="dusk"] .ie-chain span.step.current {
+  color: #0f172a;
 }
 .ie-warn-box {
   background: var(--warn-bg);
