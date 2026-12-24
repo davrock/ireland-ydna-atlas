@@ -166,6 +166,7 @@ def main():
                 ("tab-heatmap", "04_heatmap_desktop.png", "document.querySelectorAll('#heatmap-chart td').length > 100", "panel-heatmap"),
                 ("tab-ancient", "05_ancient_desktop.png", "document.querySelectorAll('#ancient-map-chart svg circle.anc-dot').length > 50 && document.querySelectorAll('#anc-branch-pills [data-branch]').length > 5", "panel-ancient"),
                 ("tab-waves", "06_waves_desktop.png", "document.querySelectorAll('#ltt-chart svg path').length >= 3", "panel-waves"),
+                ("tab-compare", "06b_compare_desktop.png", "document.querySelectorAll('#mrca-output .mrca-clade-card').length === 2", "panel-compare"),
             ]
             for tab_id, fname, check_expr, panel_id in tabs:
                 app.eval(f"document.getElementById('overview-drawer').open = false; document.getElementById('{tab_id}').click();")

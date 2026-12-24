@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuery, findNearestBurials, looksLikeSnp, matchClades, orientRootFirst, parseUrlState } from '../src/utils/lineage.ts';
+import {
+  buildQuery,
+  computeMrcaDivergence,
+  findNearestBurials,
+  looksLikeSnp,
+  matchClades,
+  orientRootFirst,
+  parseUrlState,
+} from '../src/utils/lineage.ts';
 import { resolveSnpAlias } from '../src/utils/editorialAtlas.ts';
 
 const paths: Record<string, string[]> = { 'CT-M168': ['A-PR2921', 'CT-M168'], 'R-L21': ['A-PR2921', 'CT-M168', 'R-L21'] };
@@ -48,4 +56,70 @@ test('all historical link formats still work', () => {
 test('surnames are not mistaken for SNPs', () => {
   for (const ok of ['M222', 'R-M222', 'BT-M42', 'R-ZZ12_1', 'FT60493']) assert.ok(looksLikeSnp(ok), ok);
   for (const no of ['Rockett', "O'Neill", 'zzzz', '123']) assert.ok(!looksLikeSnp(no), no);
+});
+
+test('parseUrlState and buildQuery support ?tab=compare&a=...&b=... round-trip', () => {
+  const q = buildQuery('compare', null, [], { a: 'R-P312', b: 'R-L21' });
+  assert.equal(q, '?tab=compare&a=R-P312&b=R-L21');
+  const parsed = parseUrlState(q, '');
+  assert.equal(parsed.tab, 'compare');
+  assert.equal(parsed.clade, null);
+  assert.equal(parsed.a, 'R-P312');
+  assert.equal(parsed.b, 'R-L21');
+});
+
+test('computeMrcaDivergence handles sibling clades, direct ancestor-descendant, identical, root, and missing clades', () => {
+  const treePaths: Record<string, string[]> = {
+    'A-PR2921': ['A-PR2921'],
+    'R-M343': ['A-PR2921', 'R-M343'],
+    'R-P312': ['A-PR2921', 'R-M343', 'R-P312'],
+    'R-L21': ['A-PR2921', 'R-M343', 'R-P312', 'R-L21'],
+    'R-U152': ['A-PR2921', 'R-M343', 'R-P312', 'R-U152'],
+    'I-M253': ['A-PR2921', 'I-M253'],
+  };
+  const nodes: Record<string, { clade: string; tmrca_mean: number | null }> = {
+    'A-PR2921': { clade: 'A-PR2921', tmrca_mean: -235000 },
+    'R-M343': { clade: 'R-M343', tmrca_mean: -18000 },
+    'R-P312': { clade: 'R-P312', tmrca_mean: -2500 },
+    'R-L21': { clade: 'R-L21', tmrca_mean: -2200 },
+    'R-U152': { clade: 'R-U152', tmrca_mean: -2300 },
+    'I-M253': { clade: 'I-M253', tmrca_mean: -2600 },
+  };
+  const pathOf = (c: string) => treePaths[c] ?? [];
+  const nodeOf = (c: string) => nodes[c];
+
+  // Sibling branching under R-P312
+  const sib = computeMrcaDivergence('R-L21', 'R-U152', pathOf, nodeOf, 2026);
+  assert.ok(sib);
+  assert.equal(sib.mrca, 'R-P312');
+  assert.equal(sib.relationship, 'BRANCHING');
+  assert.deepEqual(sib.pathFromMrcaToA, ['R-P312', 'R-L21']);
+  assert.deepEqual(sib.pathFromMrcaToB, ['R-P312', 'R-U152']);
+  assert.equal(sib.divergenceYbp, 4526);
+  assert.equal(sib.generations, 151);
+  assert.equal(sib.tmrcaDiffYrs, 100);
+
+  // Direct ancestor-descendant
+  const anc = computeMrcaDivergence('R-P312', 'R-L21', pathOf, nodeOf, 2026);
+  assert.ok(anc);
+  assert.equal(anc.mrca, 'R-P312');
+  assert.equal(anc.relationship, 'A_IS_ANCESTOR');
+  assert.deepEqual(anc.pathFromMrcaToA, ['R-P312']);
+  assert.deepEqual(anc.pathFromMrcaToB, ['R-P312', 'R-L21']);
+
+  const ancRev = computeMrcaDivergence('R-L21', 'R-P312', pathOf, nodeOf, 2026);
+  assert.equal(ancRev?.relationship, 'B_IS_ANCESTOR');
+
+  // Identical clade
+  const same = computeMrcaDivergence('R-L21', 'R-L21', pathOf, nodeOf, 2026);
+  assert.equal(same?.mrca, 'R-L21');
+  assert.equal(same?.relationship, 'SAME_CLADE');
+
+  // Root divergence
+  const rootDiv = computeMrcaDivergence('R-L21', 'I-M253', pathOf, nodeOf, 2026);
+  assert.equal(rootDiv?.mrca, 'A-PR2921');
+  assert.equal(rootDiv?.relationship, 'BRANCHING');
+
+  // Missing clade
+  assert.equal(computeMrcaDivergence('R-L21', 'UNKNOWN-1', pathOf, nodeOf, 2026), null);
 });

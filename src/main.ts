@@ -13,6 +13,7 @@ import {
 } from './utils/atlasTools';
 import { initThemeToggle, yfullUrl } from './utils/editorialAtlas';
 import { findNearestBurials, type UrlState } from './utils/lineage';
+import { initMrcaCalculator, type MrcaCompareController } from './utils/mrcaCompare';
 import { buildPaths, cladeNickname } from './utils/paths';
 import { initCladeSearch, mountSuiteNav, setSuiteClade, type CladeSearch } from './utils/suite';
 
@@ -61,11 +62,12 @@ const SHOWCASE_CLADES = [
   'I-M253', 'I-M223', 'I-P37', 'R-M420', 'J-M172', 'E-V13',
 ];
 
-const TABS = ['composition', 'router', 'tree', 'heatmap', 'ancient', 'waves'];
+const TABS = ['composition', 'router', 'tree', 'heatmap', 'ancient', 'waves', 'compare'];
 /** The sibling atlases call their tree tab "phylo"; accept their links too. */
 const TAB_ALIASES: Record<string, string> = { phylo: 'tree' };
 let selectedInUrl = false;
 let search: CladeSearch | null = null;
+let compareCtrl: MrcaCompareController | null = null;
 let restReady = false;
 let mapModule: typeof import('./charts/ancientMap') | null = null;
 let mapCtrl: import('./charts/ancientMap').AncientMapController | null = null;
@@ -87,7 +89,11 @@ function switchTab(tab: string): void {
   });
   tipApi?.hideTip();
   renderActiveTab();
-  syncUrlState(activeTab, urlClade());
+  if (activeTab === 'compare' && compareCtrl) {
+    syncUrlState('compare', null, compareCtrl.getPair());
+  } else {
+    syncUrlState(activeTab, urlClade());
+  }
 }
 
 function urlClade(): string | null {
@@ -544,13 +550,19 @@ async function init(): Promise<void> {
   );
 
   const applyUrl = (raw: UrlState) => {
-    const st = raw.tab && TAB_ALIASES[raw.tab] ? { ...raw, tab: TAB_ALIASES[raw.tab] } : raw;
+    const mappedTab = raw.tab && TAB_ALIASES[raw.tab] ? TAB_ALIASES[raw.tab] : raw.tab;
+    const effectiveTab = mappedTab || (raw.a || raw.b ? 'compare' : null);
+    const st = { ...raw, tab: effectiveTab };
     if (st.clade && !(st.tab && TABS.includes(st.tab))) {
       search?.open(st.clade, st.via);
       syncUrlState(null, st.clade);
       return;
     }
     search?.close();
+    if (st.tab === 'compare' && (st.a || st.b) && compareCtrl) {
+      const cur = compareCtrl.getPair();
+      compareCtrl.setPair(st.a || cur.a, st.b || cur.b, false);
+    }
     if (st.clade && st.tab === 'tree') {
       treeClade = st.clade;
       treeCtrl?.zoomToClade(st.clade);
@@ -560,6 +572,53 @@ async function init(): Promise<void> {
     }
     switchTab(st.tab || 'composition');
   };
+
+  compareCtrl = initMrcaCalculator({
+    atlasId: 'ireland',
+    rootClade: 'A-PR2921',
+    testersLabel: 'Irish-line testers (FTDNA)',
+    defaultA: 'R-M222',
+    defaultB: 'R-L226',
+    refYear: Number(DATA.meta.generated_at_utc.slice(0, 4)) || 2026,
+    presets: [
+      { a: 'S116', b: 'M529', label: 'S116 + M529 (P312 vs L21)' },
+      { a: 'R-M222', b: 'R-L226', label: 'M222 vs L226' },
+      { a: 'R-CTS4466', b: 'R-DF21', label: 'CTS4466 vs DF21' },
+      { a: 'R-U106', b: 'R-L21', label: 'U106 vs L21' },
+      { a: 'I-M253', b: 'I-P37', label: 'I1 vs I2a' },
+    ],
+    getClades: () =>
+      DATA.lookup.map((c) => ({
+        clade: c.clade,
+        label: cladeNickname(c.label),
+        testers: c.ie_count,
+        tmrcaMean: c.tmrca_mean,
+        formedMean: c.formed_mean,
+        color: c.color,
+        ancestors: c.ancestors,
+        discoverUrl: c.discover_url,
+      })),
+    getBurials: () => [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords],
+    getCountriesForPath: (_path, clade) => {
+      const hit = DATA.lookup.find((x) => x.clade === clade);
+      if (!hit || !hit.countries.length) return null;
+      return {
+        ofClade: hit.clade,
+        isInherited: false,
+        rows: hit.countries.map((r) => ({
+          country: r.country,
+          count: r.count,
+          prevalencePct: r.prevalence_pct,
+        })),
+      };
+    },
+    onOpenClade: (clade) => openCladeInRouter(clade),
+    onOpenBurial: () => {
+      switchTab('ancient');
+      document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+  });
+
   const initialUrl = readUrlState();
   renderActiveTab();
 
@@ -579,8 +638,9 @@ async function init(): Promise<void> {
   paths = buildPaths(DATA.lookup);
   restReady = true;
   search = initSearch();
+  compareCtrl.refresh();
   const typed = document.getElementById('atlas-lookup-input') as HTMLInputElement;
-  if (initialUrl.tab || initialUrl.clade) applyUrl(initialUrl);
+  if (initialUrl.tab || initialUrl.clade || initialUrl.a || initialUrl.b) applyUrl(initialUrl);
   else {
     renderActiveTab();
     if (typed.value) typed.dispatchEvent(new Event('input'));

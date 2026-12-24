@@ -150,6 +150,7 @@
           <button type="button" role="tab" id="tab-heatmap" data-panel="panel-heatmap" aria-controls="panel-heatmap" aria-selected="false" tabindex="-1">4. 12-Nation Heatmap</button>
           <button type="button" role="tab" id="tab-ancient" data-panel="panel-ancient" aria-controls="panel-ancient" aria-selected="false" tabindex="-1">5. Ancient DNA Map</button>
           <button type="button" role="tab" id="tab-waves" data-panel="panel-waves" aria-controls="panel-waves" aria-selected="false" tabindex="-1">6. Waves &amp; Starbursts</button>
+          <button type="button" role="tab" id="tab-compare" data-panel="panel-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">7. MRCA &amp; Compare</button>
         </div>
       </div>
     </header>
@@ -516,6 +517,20 @@
           <div class="method-banner">
             <strong>Data Provenance &amp; EU GDPR Privacy Guarantee:</strong> Built exclusively from public aggregate FTDNA Discover clade JSONs (<code>discover.familytreedna.com</code>) and published academic ancient genomes. Zero member kit IDs, zero living-person surnames, zero private project data, and zero scraping of Ireland yDNA project tables.
           </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: Two-Clade MRCA & Divergence Calculator -->
+      <section role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" tabindex="0" hidden>
+        <div class="panel-inner">
+          <div class="section-head">
+            <div>
+              <h2>Two-Clade MRCA &amp; Divergence Calculator</h2>
+              <p class="lead">Enter any two SNPs or aliases (e.g. <code>S116</code> + <code>M529</code>, <code>R-M222</code> + <code>R-L226</code>) across all 1,131 Irish-line clades to compute their deepest shared ancestor, divergence date, parallel lineage paths, shared North Atlantic ancient DNA burials, and country prevalence.</p>
+            </div>
+          </div>
+
+          <div id="mrca-root"></div>
         </div>
       </section>
     </main>

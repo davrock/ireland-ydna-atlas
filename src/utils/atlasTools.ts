@@ -48,8 +48,12 @@ export function readUrlState(): UrlState {
 // Until the page has finished restoring its link, and while Back/Forward is being applied, never add history entries.
 let recordHistory = false;
 
-export function syncUrlState(tab: string | null, clade?: string | null): void {
-  const next = window.location.pathname + buildQuery(tab, clade || null);
+export function syncUrlState(
+  tab: string | null,
+  clade?: string | null,
+  extra?: { a?: string | null; b?: string | null; sample?: string | null },
+): void {
+  const next = window.location.pathname + buildQuery(tab, clade || null, [], extra);
   if (next === window.location.pathname + window.location.search && !window.location.hash) return;
   try {
     if (recordHistory) window.history.pushState(null, '', next);

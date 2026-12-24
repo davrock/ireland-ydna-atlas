@@ -59,6 +59,9 @@ export interface UrlState {
   clade: string | null;
   /** Ancestors (leaf -> root) passed along so a smaller atlas can fall back to one it does contain. */
   via: string[];
+  a?: string | null;
+  b?: string | null;
+  sample?: string | null;
 }
 
 /** Accepts ?tab=&clade=, the Ireland atlas's old #tab=&clade=, and the R-S1194 atlas's old #phylo links. */
@@ -67,19 +70,144 @@ export function parseUrlState(search: string, hash: string): UrlState {
   const rawHash = hash.replace(/^#/, '');
   const h = new URLSearchParams(rawHash.includes('=') ? rawHash : rawHash ? `tab=${rawHash}` : '');
   const via = q.get('via');
-  return {
+  const out: UrlState = {
     tab: q.get('tab') || h.get('tab'),
     clade: q.get('clade') || h.get('clade'),
     via: via ? via.split(',').filter(Boolean).slice(0, 40) : [],
   };
+  const a = q.get('a') || h.get('a');
+  const b = q.get('b') || h.get('b');
+  const sample = q.get('sample') || h.get('sample');
+  if (a) out.a = a;
+  if (b) out.b = b;
+  if (sample) out.sample = sample;
+  return out;
 }
 
-export function buildQuery(tab: string | null, clade: string | null, via: string[] = []): string {
+export function buildQuery(
+  tab: string | null,
+  clade: string | null,
+  via: string[] = [],
+  extra?: { a?: string | null; b?: string | null; sample?: string | null },
+): string {
   const parts: string[] = [];
   if (tab) parts.push(`tab=${encodeURIComponent(tab)}`);
   if (clade) parts.push(`clade=${encodeURIComponent(clade)}`);
   if (via.length) parts.push(`via=${via.map(encodeURIComponent).join(',')}`);
+  if (extra?.a) parts.push(`a=${encodeURIComponent(extra.a)}`);
+  if (extra?.b) parts.push(`b=${encodeURIComponent(extra.b)}`);
+  if (extra?.sample) parts.push(`sample=${encodeURIComponent(extra.sample)}`);
   return parts.length ? `?${parts.join('&')}` : '';
+}
+
+export type MrcaRelationship = 'SAME_CLADE' | 'A_IS_ANCESTOR' | 'B_IS_ANCESTOR' | 'BRANCHING';
+
+export interface MrcaNodeInfo {
+  clade: string;
+  tmrca_mean: number | null;
+  formed_mean?: number | null;
+  testers?: number;
+}
+
+export interface MrcaDivergenceResult<N extends MrcaNodeInfo = MrcaNodeInfo> {
+  cladeA: string;
+  cladeB: string;
+  mrca: string;
+  mrcaNode: N | null;
+  pathA: string[];
+  pathB: string[];
+  pathFromMrcaToA: string[];
+  pathFromMrcaToB: string[];
+  relationship: MrcaRelationship;
+  divergenceYbp: number | null;
+  tmrcaMean: number | null;
+  generations: number | null;
+  tmrcaDiffYrs: number | null;
+}
+
+/**
+ * Compute deepest shared ancestor (MRCA), divergence age (~30 yrs/gen), and parallel lineage paths
+ * between any two clades in a dataset. Handles sibling divergence, direct ancestor-descendant, and identical clades.
+ */
+export function computeMrcaDivergence<N extends MrcaNodeInfo>(
+  cladeA: string,
+  cladeB: string,
+  pathOf: (clade: string) => string[],
+  nodeOf: (clade: string) => N | undefined,
+  refYear = 2026,
+): MrcaDivergenceResult<N> | null {
+  const rawA = pathOf(cladeA);
+  const rawB = pathOf(cladeB);
+  const pathA = rawA.length ? orientRootFirst(rawA, cladeA) : [];
+  const pathB = rawB.length ? orientRootFirst(rawB, cladeB) : [];
+  if (!pathA.length || !pathB.length) return null;
+
+  let mrcaIdxA = -1;
+  let mrcaIdxB = -1;
+  const minLen = Math.min(pathA.length, pathB.length);
+  for (let i = 0; i < minLen; i++) {
+    if (pathA[i] === pathB[i]) {
+      mrcaIdxA = i;
+      mrcaIdxB = i;
+    } else {
+      break;
+    }
+  }
+  if (mrcaIdxA < 0) {
+    const idxB = new Map(pathB.map((c, j) => [c, j]));
+    for (let i = pathA.length - 1; i >= 0; i--) {
+      const j = idxB.get(pathA[i]);
+      if (j !== undefined) {
+        mrcaIdxA = i;
+        mrcaIdxB = j;
+        break;
+      }
+    }
+  }
+  if (mrcaIdxA < 0 || mrcaIdxB < 0) return null;
+
+  const mrca = pathA[mrcaIdxA];
+  const mrcaNode = nodeOf(mrca) ?? null;
+  const nodeA = nodeOf(cladeA);
+  const nodeB = nodeOf(cladeB);
+  const tmrcaMean = mrcaNode?.tmrca_mean ?? null;
+  const divergenceYbp =
+    tmrcaMean !== null && Number.isFinite(tmrcaMean) ? Math.max(0, Math.round(refYear - tmrcaMean)) : null;
+  const generations = divergenceYbp !== null ? Math.max(1, Math.round(divergenceYbp / 30)) : null;
+  const tmrcaDiffYrs =
+    nodeA?.tmrca_mean !== null &&
+    nodeA?.tmrca_mean !== undefined &&
+    Number.isFinite(nodeA.tmrca_mean) &&
+    nodeB?.tmrca_mean !== null &&
+    nodeB?.tmrca_mean !== undefined &&
+    Number.isFinite(nodeB.tmrca_mean)
+      ? Math.round(Math.abs(nodeA.tmrca_mean - nodeB.tmrca_mean))
+      : null;
+
+  const relationship: MrcaRelationship =
+    cladeA === cladeB
+      ? 'SAME_CLADE'
+      : mrca === cladeA
+        ? 'A_IS_ANCESTOR'
+        : mrca === cladeB
+          ? 'B_IS_ANCESTOR'
+          : 'BRANCHING';
+
+  return {
+    cladeA,
+    cladeB,
+    mrca,
+    mrcaNode,
+    pathA,
+    pathB,
+    pathFromMrcaToA: pathA.slice(mrcaIdxA),
+    pathFromMrcaToB: pathB.slice(mrcaIdxB),
+    relationship,
+    divergenceYbp,
+    tmrcaMean,
+    generations,
+    tmrcaDiffYrs,
+  };
 }
 
 /** R-M222, M222, FT60493 and BT-M42 look like SNPs. Surnames do not. */
