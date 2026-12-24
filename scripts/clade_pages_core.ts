@@ -1654,13 +1654,48 @@ ${p.summary ? `<div class="burial-meta">${esc(p.summary)}</div>` : ''}
 <ul class="guidance-list">${guidanceItems.map((tip) => `<li>${esc(tip)}</li>`).join('')}</ul>
 </section>`;
 
+  const jsonRecord = {
+    clade: m.clade,
+    parent: m.parent,
+    title: m.title ?? m.clade,
+    subtitle: m.subtitle ?? null,
+    group: m.groupLabel,
+    testers: m.testers,
+    testers_label: m.testersLabel,
+    formed_mean: m.formedMean,
+    tmrca_mean: m.tmrcaMean,
+    tmrca_oldest: m.tmrcaOldest ?? null,
+    tmrca_youngest: m.tmrcaYoungest ?? null,
+    bottleneck_yrs: gap,
+    child_count: m.childCount,
+    variants_count: m.variantsCount ?? null,
+    era,
+    estimated_generations: gens,
+    lineage: path,
+    top_countries: m.countries?.rows.slice(0, 10).map((r) => ({ country: r.country, count: r.count, prevalence_pct: r.prevalencePct, is_diaspora: r.isDiaspora ?? null })) ?? [],
+    closest_burials: nearest
+      ? {
+          shared_clade: nearest.shared,
+          total: nearest.total,
+          samples: nearest.samples.map((s) => ({ code: s.code, name: s.name, haplogroup: s.haplogroup, year_mean: s.year_mean, country: s.country ?? null, site: s.site ?? null, doi: s.doi ?? null })),
+        }
+      : null,
+    _provenance: {
+      atlas: config.atlasId,
+      discover_version: config.discoverVersion,
+      snapshot_date: config.generatedDate,
+      url: `${config.siteUrl}/clade/${encodeURIComponent(m.clade)}/`,
+      zero_pii: true,
+    },
+  };
   const copyPayload = {
     citation: buildCitationText(m, config, Boolean(nearest && nearest.total > 0)),
     markdown: buildForumSummary(m, config, path, 'markdown', refYear, nearest),
     bbcode: buildForumSummary(m, config, path, 'bbcode', refYear, nearest),
+    json: jsonRecord,
   };
   const copyScript = `<script type="application/json" id="clade-copy-data">${escJsonLd(copyPayload)}</script>
-<script>(function(){var dEl=document.getElementById('clade-copy-data'),st=document.getElementById('copy-status'),pBtn=document.getElementById('print-dossier-btn');if(pBtn){pBtn.addEventListener('click',function(){window.print();});}if(!dEl)return;var payload={};try{payload=JSON.parse(dEl.textContent||'{}');}catch(e){return;}var timer=null;function say(msg){if(!st)return;st.textContent=msg;if(timer)clearTimeout(timer);timer=setTimeout(function(){st.textContent='';},2600);}function fallbackCopy(txt){var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(ta);return ok;}[].forEach.call(document.querySelectorAll('[data-copy-key]'),function(btn){btn.addEventListener('click',function(){var key=btn.getAttribute('data-copy-key'),txt=payload[key];if(!txt)return;var label=key==='citation'?'Copied citation':key==='markdown'?'Copied Markdown summary':'Copied BBCode summary';if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){say(label);},function(){say(fallbackCopy(txt)?label:'Copy failed');});}else{say(fallbackCopy(txt)?label:'Copy unavailable');}});});})();</script>`;
+<script>(function(){var dEl=document.getElementById('clade-copy-data'),st=document.getElementById('copy-status'),pBtn=document.getElementById('print-dossier-btn'),jBtn=document.getElementById('download-json-btn');if(pBtn){pBtn.addEventListener('click',function(){window.print();});}if(!dEl)return;var payload={};try{payload=JSON.parse(dEl.textContent||'{}');}catch(e){return;}var timer=null;function say(msg){if(!st)return;st.textContent=msg;if(timer)clearTimeout(timer);timer=setTimeout(function(){st.textContent='';},2600);}if(jBtn&&payload.json){jBtn.addEventListener('click',function(){var blob=new Blob([JSON.stringify(payload.json,null,2)+'\\n'],{type:'application/json;charset=utf-8;'});var u=URL.createObjectURL(blob);var a=document.createElement('a');a.href=u;a.download=(payload.json.clade||'clade')+'-atlas.json';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u);},2000);say('Downloaded JSON');});}function fallbackCopy(txt){var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(ta);return ok;}[].forEach.call(document.querySelectorAll('[data-copy-key]'),function(btn){btn.addEventListener('click',function(){var key=btn.getAttribute('data-copy-key'),txt=payload[key];if(!txt)return;var label=key==='citation'?'Copied citation':key==='markdown'?'Copied Markdown summary':'Copied BBCode summary';if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){say(label);},function(){say(fallbackCopy(txt)?label:'Copy failed');});}else{say(fallbackCopy(txt)?label:'Copy unavailable');}});});})();</script>`;
 
   // Cross-atlas & external references
   const otherAtlases = otherAtlasLinks(config.atlasId, m.clade, path);
@@ -1694,6 +1729,7 @@ ${m.deepAtlasUrl ? `<a class="btn" href="${esc(m.deepAtlasUrl)}">Deep subclade a
 <button type="button" class="btn-tool" data-copy-key="markdown">Copy Markdown</button>
 <button type="button" class="btn-tool" data-copy-key="bbcode">Copy BBCode</button>
 <button type="button" class="btn-tool" id="print-dossier-btn">Print Dossier</button>
+<button type="button" class="btn-tool" id="download-json-btn">Download JSON</button>
 <span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
 </div>
 </header>

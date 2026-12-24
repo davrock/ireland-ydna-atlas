@@ -206,7 +206,7 @@ export function initCladeSearch<T extends { clade: string }>(o: SearchOptions<T>
   let activeOpt = 0;
   let note = '';
 
-  input.placeholder = 'Search SNPs (R-M222), burials (I2565, Rathlin), cultures (Bell Beaker), or countries…';
+  input.placeholder = 'Search SNPs (R-M222), burials (Rathlin), cultures, or countries…';
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', 'atlas-lookup-results');
   if (input.parentElement && !input.parentElement.classList.contains('search-input-wrap')) {

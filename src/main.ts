@@ -14,6 +14,7 @@ import {
 import { initThemeToggle, yfullUrl } from './utils/editorialAtlas';
 import { findNearestBurials, type UrlState } from './utils/lineage';
 import { initMrcaCalculator, type MrcaCompareController } from './utils/mrcaCompare';
+import { downloadCsv, exportSvgWithCitation, mountResearchExportBar } from './utils/researchExport';
 import { buildPaths, cladeNickname } from './utils/paths';
 import { initCladeSearch, mountSuiteNav, setSuiteClade, type CladeSearch } from './utils/suite';
 
@@ -603,6 +604,71 @@ async function init(): Promise<void> {
     `Ireland Y-DNA Landscape & Subclade Router (FTDNA Discover v${m.discover_tree_version}, snapshot ${m.generated_at_utc.slice(0, 10)}). ` +
       `Y-DNA Atlas Suite. https://davrock.github.io/ireland-ydna-atlas/`
   );
+
+  const ieSnap = m.generated_at_utc.slice(0, 10);
+  const ieCap = `Ireland Y-DNA Atlas · FTDNA Discover v${m.discover_tree_version} (${ieSnap}) · https://davrock.github.io/ireland-ydna-atlas/ · Zero PII`;
+  mountResearchExportBar(document.getElementById('comp-chart'), 'export-bar-comp', [
+    { label: 'Download SVG', run: () => exportSvgWithCitation(document.querySelector('#comp-chart svg'), 'ireland-composition', 'svg', ieCap) },
+    { label: 'Download PNG', run: () => exportSvgWithCitation(document.querySelector('#comp-chart svg'), 'ireland-composition', 'png', ieCap) },
+    {
+      label: 'Export Composition CSV',
+      run: () => {
+        const all: [string, (typeof DATA.composition.top_summary)[number]][] = [
+          ...DATA.composition.top_summary.map((r): [string, typeof r] => ['top_summary', r]),
+          ...DATA.composition.l21_breakdown.map((r): [string, typeof r] => ['l21_breakdown', r]),
+          ...DATA.composition.non_l21_breakdown.map((r): [string, typeof r] => ['non_l21_breakdown', r]),
+        ];
+        const rows = all.map(([sec, r]) => [sec, r.clade, r.label, r.bucket, r.ie_count, r.ie_share_pct, r.resolved_share_pct ?? '', r.global_testers, r.ie_enrichment ?? '', r.tmrca_mean ?? '']);
+        downloadCsv('ireland-composition.csv', ['section', 'clade', 'label', 'bucket', 'ie_count', 'ie_share_pct', 'resolved_share_pct', 'global_testers', 'ie_enrichment', 'tmrca_mean'], rows, 'Exported ireland-composition.csv');
+      },
+    },
+  ]);
+  mountResearchExportBar(document.getElementById('tree-sunburst'), 'export-bar-tree', [
+    { label: 'Download SVG', run: () => exportSvgWithCitation(document.querySelector('#tree-sunburst svg'), 'ireland-family-tree', 'svg', ieCap) },
+    { label: 'Download PNG', run: () => exportSvgWithCitation(document.querySelector('#tree-sunburst svg'), 'ireland-family-tree', 'png', ieCap) },
+    {
+      label: 'Export Clades CSV',
+      run: () => {
+        const rows = DATA.lookup.map((c) => [c.clade, c.parent ?? '', c.group, c.ie_count, c.ie_pct, c.global_testers, c.formed_mean ?? '', c.tmrca_mean ?? '', c.bottleneck_yrs ?? '', c.children_count]);
+        downloadCsv('ireland-clades-aggregate.csv', ['clade', 'parent', 'group', 'ie_count', 'ie_pct', 'global_testers', 'formed_mean', 'tmrca_mean', 'bottleneck_yrs', 'children_count'], rows, 'Exported ireland-clades-aggregate.csv');
+      },
+    },
+  ]);
+  mountResearchExportBar(document.getElementById('heatmap-chart'), 'export-bar-heatmap', [
+    {
+      label: 'Export Heatmap CSV',
+      run: () => {
+        const rows = DATA.heatmap.cells.map((c) => [c.country, c.clade, c.count, c.denominator ?? '', c.prevalence_pct, c.ci95_low ?? '', c.ci95_high ?? '', c.ratio_vs_ie ?? '']);
+        downloadCsv('ireland-12nation-heatmap.csv', ['country', 'clade', 'count', 'denominator', 'prevalence_pct', 'ci95_low', 'ci95_high', 'ratio_vs_ie'], rows, 'Exported ireland-12nation-heatmap.csv');
+      },
+    },
+  ]);
+  mountResearchExportBar(document.getElementById('anc-map'), 'export-bar-ancient', [
+    { label: 'Map SVG', run: () => exportSvgWithCitation(document.querySelector('#anc-map svg'), 'ireland-ancient-dna-map', 'svg', ieCap) },
+    { label: 'Map PNG', run: () => exportSvgWithCitation(document.querySelector('#anc-map svg'), 'ireland-ancient-dna-map', 'png', ieCap) },
+    {
+      label: 'Export Ancient DNA CSV',
+      run: () => {
+        const all = [...DATA.ancient.geocoded, ...DATA.ancient.pending_coords];
+        const rows = all.map((a) => [a.code, a.name, a.haplogroup, a.mrca, a.group, a.year_mean ?? '', a.country, a.site, a.culture, a.lat ?? '', a.lon ?? '', a.mtdna ?? '', a.doi ?? '']);
+        downloadCsv('ireland-ancient-dna.csv', ['code', 'name', 'haplogroup', 'mrca', 'group', 'year_mean', 'country', 'site', 'culture', 'lat', 'lon', 'mtdna', 'doi'], rows, 'Exported ireland-ancient-dna.csv');
+      },
+    },
+  ]);
+  mountResearchExportBar(document.getElementById('ltt-chart'), 'export-bar-waves', [
+    { label: 'Download SVG', run: () => exportSvgWithCitation(document.querySelector('#ltt-chart svg'), 'ireland-diversification-waves', 'svg', ieCap) },
+    { label: 'Download PNG', run: () => exportSvgWithCitation(document.querySelector('#ltt-chart svg'), 'ireland-diversification-waves', 'png', ieCap) },
+    {
+      label: 'Export Waves CSV',
+      run: () => {
+        const seriesEntries = Object.entries(DATA.ltt.series);
+        const rows = DATA.ltt.centuries.flatMap((yr, i) =>
+          seriesEntries.map(([key, s]) => [yr, key, s.label, s.raw[i] ?? 0, s.light[i] ?? 0, s.ci[i] ?? 0]),
+        );
+        downloadCsv('ireland-ltt-waves.csv', ['year', 'series_key', 'label', 'raw', 'light_smooth', 'ci_smooth'], rows, 'Exported ireland-ltt-waves.csv');
+      },
+    },
+  ]);
 
   const applyUrl = (raw: UrlState) => {
     const mappedTab = raw.tab && TAB_ALIASES[raw.tab] ? TAB_ALIASES[raw.tab] : raw.tab;

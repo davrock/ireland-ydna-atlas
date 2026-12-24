@@ -125,6 +125,7 @@ html[data-theme="dusk"] .tier-bar .tier-bar-inner > span, html[data-theme="dusk"
 .mrca-picker .lookup-label { display: block; margin-bottom: 0.3rem; }
 .mrca-picker input[type="search"] { width: 100%; min-height: 40px; }
 .mrca-swap-btn { min-width: 44px; min-height: 40px; font-size: 1.05rem; justify-content: center; }
+.mrca-copy-col { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .mrca-copy-col button { min-height: 40px; white-space: nowrap; }
 .mrca-suggest { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
 .mrca-sug-btn span { color: var(--ink-faint); font-size: 0.76rem; }
@@ -187,7 +188,7 @@ html[data-theme="dusk"] .tier-bar .tier-bar-inner > span, html[data-theme="dusk"
 
 /* Universal Instant Search & Ancient DNA Research Filters (Milestone 5) */
 .search-input-wrap { position: relative; display: flex; align-items: center; flex: 1 1 320px; max-width: 640px; width: 100%; }
-.suite-hero .search-input-wrap input[type="search"] { width: 100%; max-width: none; padding-right: 4.8rem; }
+.suite-hero .search-input-wrap input[type="search"] { width: 100%; max-width: none; padding-right: 5.2rem; }
 .search-kbd-hint { position: absolute; right: 0.7rem; display: inline-flex; align-items: center; gap: 0.25rem; pointer-events: none; transition: opacity 0.12s ease; }
 .search-input-wrap input:not(:placeholder-shown) + .search-kbd-hint { opacity: 0; }
 .search-kbd-hint kbd, .usearch-foot kbd {
@@ -234,4 +235,26 @@ html[data-theme="dusk"] .usearch-box { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35
   .anc-research-filters { padding: 0.6rem 0.75rem; }
   .anc-filter-field { flex: 1 1 45%; min-width: 140px; }
   .anc-filter-field select { width: 100%; }
+}
+
+/* Research Reproducibility & Data Export Bar (Cycle 2) */
+.research-export-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--border);
+  font-size: 0.8rem;
+}
+.research-export-label {
+  color: var(--ink-faint);
+  font-weight: 600;
+  margin-right: 0.15rem;
+}
+.research-export-bar .export-btn {
+  min-height: 30px;
+  padding: 0.22rem 0.62rem;
+  font-size: 0.78rem;
 }

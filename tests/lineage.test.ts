@@ -10,6 +10,9 @@ import {
   orientRootFirst,
   parseUrlState,
   selectDefaultPartner,
+  csvCell,
+  buildCsv,
+  buildAggregateJson,
 } from '../src/utils/lineage.ts';
 import { resolveSnpAlias } from '../src/utils/editorialAtlas.ts';
 
@@ -171,4 +174,20 @@ test('selectDefaultPartner avoids self-comparison when Clade A matches defaultB'
   assert.equal(selectDefaultPartner('R-M222', 'R-M343', 'R-M420'), 'R-M420');
   assert.equal(selectDefaultPartner('R-M420', 'R-M343', 'R-M420'), 'R-M343');
   assert.equal(selectDefaultPartner('r-m420', 'R-M343', 'R-M420'), 'R-M343');
+});
+
+test('csvCell, buildCsv, and buildAggregateJson produce safe reproducible exports', () => {
+  assert.equal(csvCell('=cmd'), "'=cmd");
+  assert.equal(csvCell('a, "b"'), '"a, ""b"""');
+  assert.equal(
+    buildCsv(['clade', 'count'], [['R-M222', 1234], ['=evil', null]]),
+    'clade,count\nR-M222,1234\n\'=evil,\n',
+  );
+  const pkg = buildAggregateJson(
+    { atlas: 'world', discoverVersion: '2026.11.29', snapshotDate: '2026-12-08', url: 'https://example.com/', scope: 'test' },
+    { rows: 2 },
+  ) as { _provenance: Record<string, unknown>; data: { rows: number } };
+  assert.equal(pkg._provenance.zero_pii, true);
+  assert.equal(pkg._provenance.discover_version, '2026.11.29');
+  assert.equal(pkg.data.rows, 2);
 });

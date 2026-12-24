@@ -294,6 +294,12 @@ test('directory discovery controls and deep clade-to-MRCA links render cleanly',
   assert.ok(pageHtml.includes('href="../../?tab=compare&amp;a=R-M222&amp;b=R-L226"'));
   assert.ok(pageHtml.includes('class="vs-link"'));
   assert.ok(pageHtml.includes('class="chip-pair"'));
+  assert.ok(pageHtml.includes('id="download-json-btn"'));
+  const jsonMatch = /<script type="application\/json" id="clade-copy-data">(.*?)<\/script>/.exec(pageHtml);
+  assert.ok(jsonMatch, 'expected #clade-copy-data script');
+  const payload = JSON.parse(jsonMatch[1]) as { json: { clade: string; _provenance: { zero_pii: boolean } } };
+  assert.equal(payload.json.clade, 'R-M222');
+  assert.equal(payload.json._provenance.zero_pii, true);
 
   const idx = renderIndexPageHtml({
     config: testConfig,

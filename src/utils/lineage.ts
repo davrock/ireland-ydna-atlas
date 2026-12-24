@@ -237,6 +237,42 @@ export function selectDefaultPartner(cladeA: string, defaultA: string, defaultB:
   return defaultB;
 }
 
+/** RFC 4180 CSV cell formatter with Excel formula-injection neutralization. */
+export function csvCell(value: string | number | boolean | null | undefined): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** Builds a UTF-8 RFC 4180 CSV string with LF line endings and a trailing newline. */
+export function buildCsv(headers: string[], rows: (string | number | boolean | null | undefined)[][]): string {
+  return [headers.map(csvCell).join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\n') + '\n';
+}
+
+export interface AggregateJsonMeta {
+  atlas: string;
+  discoverVersion: string;
+  snapshotDate: string;
+  url: string;
+  scope: string;
+}
+
+/** Wraps aggregate research data with standardized zero-PII provenance metadata. */
+export function buildAggregateJson(meta: AggregateJsonMeta, data: unknown): Record<string, unknown> {
+  return {
+    _provenance: {
+      atlas: meta.atlas,
+      discover_version: meta.discoverVersion,
+      snapshot_date: meta.snapshotDate,
+      url: meta.url,
+      scope: meta.scope,
+      zero_pii: true,
+      non_affiliation: 'Independent community visualization; not affiliated with FamilyTreeDNA / Gene by Gene, Ltd.',
+    },
+    data,
+  };
+}
+
 export interface UniversalSearchBurial {
   code: string;
   name: string;

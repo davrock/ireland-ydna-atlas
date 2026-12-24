@@ -4,7 +4,7 @@
  * deepest shared ancestor (MRCA), divergence date (~30 yrs/gen), parallel paths, shared ancient DNA burials,
  * and side-by-side country prevalence with shareable URL parameters (?tab=compare&a=...&b=...).
  */
-import { copyText, syncUrlState } from './atlasTools';
+import { copyText, showToast, syncUrlState } from './atlasTools';
 import { getAncientCitation, resolveSnpAlias, SNP_ALIASES, yfullUrl } from './editorialAtlas';
 import {
   completeChain,
@@ -15,6 +15,7 @@ import {
   type AtlasId,
   type LineageSample,
 } from './lineage';
+import { downloadJson } from './researchExport';
 import { esc, year } from './suite';
 
 export interface MrcaCladeEntry {
@@ -156,6 +157,8 @@ export function initMrcaCalculator(cfg: MrcaCompareConfig): MrcaCompareControlle
         </div>
         <div class="mrca-copy-col">
           <button type="button" id="mrca-copy-link" class="btn-secondary">Copy Comparison Link</button>
+          <button type="button" id="mrca-copy-md" class="btn-secondary">Copy Summary</button>
+          <button type="button" id="mrca-export-json" class="btn-secondary">Export JSON</button>
         </div>
       </div>
       <datalist id="mrca-clade-list"></datalist>
@@ -169,11 +172,14 @@ export function initMrcaCalculator(cfg: MrcaCompareConfig): MrcaCompareControlle
   const suggestB = document.getElementById('mrca-suggest-b')!;
   const swapBtn = document.getElementById('mrca-swap-btn') as HTMLButtonElement;
   const copyLinkBtn = document.getElementById('mrca-copy-link') as HTMLButtonElement;
+  const copyMdBtn = document.getElementById('mrca-copy-md') as HTMLButtonElement;
+  const exportJsonBtn = document.getElementById('mrca-export-json') as HTMLButtonElement;
   const datalist = document.getElementById('mrca-clade-list') as HTMLDataListElement;
   const outputEl = document.getElementById('mrca-output')!;
 
   let entries: MrcaCladeEntry[] = [];
   let index = buildCladeIndex([], cfg.rootClade);
+  let lastSnapshot: { a: string; b: string; markdown: string; data: Record<string, unknown> } | null = null;
 
   function rebuildIndex(): void {
     entries = cfg.getClades();
@@ -560,6 +566,45 @@ export function initMrcaCalculator(cfg: MrcaCompareConfig): MrcaCompareControlle
     outputEl.querySelectorAll<HTMLButtonElement>('.mrca-burial-btn').forEach((btn) => {
       btn.addEventListener('click', () => cfg.onOpenBurial?.(btn.dataset.sample!, div.mrca));
     });
+
+    const relText =
+      div.relationship === 'SAME_CLADE'
+        ? 'Identical branch'
+        : div.relationship === 'A_IS_ANCESTOR'
+          ? `${cladeA.clade} is direct ancestor of ${cladeB.clade}`
+          : div.relationship === 'B_IS_ANCESTOR'
+            ? `${cladeB.clade} is direct ancestor of ${cladeA.clade}`
+            : 'Parallel branching';
+    const shareUrl = `${window.location.origin}${window.location.pathname}?tab=compare&a=${encodeURIComponent(cladeA.clade)}&b=${encodeURIComponent(cladeB.clade)}`;
+    lastSnapshot = {
+      a: cladeA.clade,
+      b: cladeB.clade,
+      markdown: [
+        `### ${cladeA.clade} vs ${cladeB.clade} — MRCA Comparison`,
+        `- **MRCA:** ${div.mrca} (~${year(div.tmrcaMean)}${div.generations !== null ? `, ~${div.generations.toLocaleString()} gens` : ''})`,
+        `- **Relationship:** ${relText} (${stepsA} + ${stepsB} steps below MRCA)`,
+        `- **${cladeA.clade}:** ${cladeA.testers.toLocaleString()} ${cfg.testersLabel} · TMRCA ${year(cladeA.tmrcaMean)}`,
+        `- **${cladeB.clade}:** ${cladeB.testers.toLocaleString()} ${cfg.testersLabel} · TMRCA ${year(cladeB.tmrcaMean)}`,
+        `- **Shared ancient DNA burials:** ${sharedBurials.length.toLocaleString()} at or below ${div.mrca}`,
+        `- **Interactive link:** ${shareUrl}`,
+      ].join('\n'),
+      data: {
+        clade_a: { clade: cladeA.clade, testers: cladeA.testers, formed_mean: cladeA.formedMean, tmrca_mean: cladeA.tmrcaMean, path_from_mrca: div.pathFromMrcaToA },
+        clade_b: { clade: cladeB.clade, testers: cladeB.testers, formed_mean: cladeB.formedMean, tmrca_mean: cladeB.tmrcaMean, path_from_mrca: div.pathFromMrcaToB },
+        mrca: div.mrca,
+        mrca_tmrca: div.tmrcaMean,
+        estimated_generations: div.generations,
+        relationship: div.relationship,
+        tmrca_diff_yrs: div.tmrcaDiffYrs,
+        shared_burials_count: sharedBurials.length,
+        oldest_shared_burials: sharedBurials.slice(0, 10).map((b) => ({ code: b.code, name: b.name, haplogroup: b.haplogroup, year_mean: b.year_mean, country: b.country ?? null, site: b.site ?? null })),
+        country_comparison: mergedCountries.map((x) => ({
+          country: x.country,
+          clade_a: x.ra ? { count: x.ra.count, prevalence_pct: x.ra.prevalencePct } : null,
+          clade_b: x.rb ? { count: x.rb.count, prevalence_pct: x.rb.prevalencePct } : null,
+        })),
+      },
+    };
   }
 
   rootEl.querySelectorAll<HTMLButtonElement>('.mrca-preset-btn').forEach((btn) => {
@@ -592,6 +637,33 @@ export function initMrcaCalculator(cfg: MrcaCompareConfig): MrcaCompareControlle
     const bVal = resB.entry?.clade ?? (currentRawB.trim() || cfg.defaultB);
     const url = `${window.location.origin}${window.location.pathname}?tab=compare&a=${encodeURIComponent(aVal)}&b=${encodeURIComponent(bVal)}`;
     void copyText(url, `Comparison link (${aVal} vs ${bVal}) copied`);
+  });
+
+  copyMdBtn.addEventListener('click', () => {
+    if (!lastSnapshot) {
+      showToast('Select two valid clades first.');
+      return;
+    }
+    void copyText(lastSnapshot.markdown, `Copied summary (${lastSnapshot.a} vs ${lastSnapshot.b})`);
+  });
+
+  exportJsonBtn.addEventListener('click', () => {
+    if (!lastSnapshot) {
+      showToast('Select two valid clades first.');
+      return;
+    }
+    downloadJson(
+      `mrca-${lastSnapshot.a}-vs-${lastSnapshot.b}.json`,
+      {
+        atlas: cfg.atlasId,
+        discoverVersion: 'aggregate',
+        snapshotDate: new Date().toISOString().slice(0, 10),
+        url: `${window.location.origin}${window.location.pathname}?tab=compare&a=${encodeURIComponent(lastSnapshot.a)}&b=${encodeURIComponent(lastSnapshot.b)}`,
+        scope: `Two-clade MRCA comparison: ${lastSnapshot.a} vs ${lastSnapshot.b}`,
+      },
+      lastSnapshot.data,
+      `Downloaded mrca-${lastSnapshot.a}-vs-${lastSnapshot.b}.json`,
+    );
   });
 
   inputA.addEventListener('input', () => {
