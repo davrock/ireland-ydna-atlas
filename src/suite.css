@@ -4,6 +4,21 @@
 :root { --ink-faint: #5a6672; }
 html[data-theme="dusk"] { --ink-faint: #9a978f; }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.usearch-opt:focus-visible,
+[role="tab"]:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Suite bar */
 .tier-crumbs .suite-label { font-weight: 700; margin-right: 0.35rem; color: #5a6672 !important; }
 html[data-theme="dusk"] .tier-crumbs .suite-label { color: #9a978f !important; }

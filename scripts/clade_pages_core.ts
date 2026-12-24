@@ -344,7 +344,7 @@ html[data-theme="dusk"]{color-scheme:dark;${duskVars}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font-sans);-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-underline-offset:2px}
 a:hover{text-decoration-thickness:2px}
-a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 code{font-family:var(--font-mono);font-size:.9em}
 .suite-bar{background:var(--surface);border-bottom:1px solid var(--border);font-size:.82rem}
 .suite-inner,.wrap{max-width:920px;margin:0 auto;padding:0 1.25rem}

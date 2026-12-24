@@ -1,6 +1,6 @@
 import * as d3 from 'd3';
 import * as topojson from 'topojson-client';
-import worldAtlas from 'world-atlas/countries-50m.json';
+import worldAtlasUrl from 'world-atlas/countries-50m.json?url';
 import type { IrelandAtlasData } from './types';
 import { PALEOCLIMATE_HORIZONS } from './utils/editorialAtlas';
 
@@ -30,7 +30,7 @@ function drawComposition(data: IrelandAtlasData) {
   svg.selectAll('text.v').data(rows).join('text').attr('x', (d) => x(d.resolved_share_pct ?? 0) + 5).attr('y', (d) => (y(d.label) ?? 0) + y.bandwidth() / 2 + 3.5).attr('font-size', 9.2).attr('font-weight', 700).attr('fill', '#334155').text((d) => `${(d.resolved_share_pct ?? 0).toFixed(2)}% (${d.ie_count.toLocaleString()})`);
 }
 
-function drawMap(data: IrelandAtlasData) {
+function drawMap(data: IrelandAtlasData, worldAtlas: unknown) {
   const el = document.getElementById('p-map')!;
   const W = 710;
   const H = 345;
@@ -141,7 +141,10 @@ function drawWaves(data: IrelandAtlasData) {
 }
 
 async function boot() {
-  const data = (await (await fetch('./data/ireland-ydna-atlas.json')).json()) as IrelandAtlasData;
+  const [dataRes, topoRes] = await Promise.all([fetch('./data/ireland-ydna-atlas.json'), fetch(worldAtlasUrl)]);
+  if (!dataRes.ok) throw new Error(`Failed to load atlas data: HTTP ${dataRes.status}`);
+  if (!topoRes.ok) throw new Error(`Failed to load world map geometry: HTTP ${topoRes.status}`);
+  const [data, worldAtlas] = (await Promise.all([dataRes.json(), topoRes.json()])) as [IrelandAtlasData, unknown];
   const m = data.meta;
   document.getElementById('p-ver')!.textContent = `v${m.discover_tree_version}`;
   document.getElementById('p-tot-sub')!.textContent = m.ie_total_testers.toLocaleString();
@@ -153,7 +156,7 @@ async function boot() {
   document.getElementById('p-ftr-date')!.textContent = `Discover v${m.discover_tree_version} · ${m.generated_at_utc.slice(0, 10)}`;
 
   drawComposition(data);
-  drawMap(data);
+  drawMap(data, worldAtlas);
   drawHeatmap(data);
   drawWaves(data);
   document.body.dataset.posterReady = 'true';

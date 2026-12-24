@@ -70,7 +70,8 @@ let activeSample: string | null = null;
 let search: CladeSearch | null = null;
 let compareCtrl: MrcaCompareController | null = null;
 let restReady = false;
-let mapModule: typeof import('./charts/ancientMap') | null = null;
+let restLoadedPromise: Promise<void> = Promise.resolve();
+let ancientMapPromise: Promise<import('./charts/ancientMap').AncientMapController | null> | null = null;
 let mapCtrl: import('./charts/ancientMap').AncientMapController | null = null;
 let wavesCtrl: WavesController | null = null;
 let treeCtrl: FamilyTreeController | null = null;
@@ -114,16 +115,39 @@ function openCladeInRouter(clade: string): void {
   document.getElementById('panel-router')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function ensureAncientMap(): void {
-  if (!restReady || !mapModule) return;
-  if (!mapCtrl) {
-    mapCtrl = mapModule.initAncientMapModule(DATA, tipApi.showTip, tipApi.hideTip, (sampleCode) => {
-      activeSample = sampleCode;
-      if (activeTab === 'ancient') syncUrlState('ancient', null, { sample: sampleCode });
-    });
-  } else {
+function loadAncientMap(): Promise<import('./charts/ancientMap').AncientMapController | null> {
+  if (mapCtrl) {
     mapCtrl.redraw();
+    return Promise.resolve(mapCtrl);
   }
+  if (!ancientMapPromise) {
+    ancientMapPromise = (async () => {
+      await restLoadedPromise;
+      const mod = await import('./charts/ancientMap');
+      const ctrl = await mod.initAncientMapModule(DATA, tipApi.showTip, tipApi.hideTip, (sampleCode) => {
+        activeSample = sampleCode;
+        if (activeTab === 'ancient') syncUrlState('ancient', null, { sample: activeSample });
+      });
+      mapCtrl = ctrl;
+      document.body.dataset.ancientReady = 'true';
+      return ctrl;
+    })().catch((err) => {
+      console.error(err);
+      ancientMapPromise = null;
+      const stage = document.getElementById('ancient-map-chart');
+      if (stage) stage.textContent = 'The ancient burials could not be loaded. Please reload the page to try again.';
+      return null;
+    });
+  }
+  return ancientMapPromise;
+}
+
+function ensureAncientMap(): void {
+  if (!restReady && !ancientMapPromise) {
+    void loadAncientMap();
+    return;
+  }
+  void loadAncientMap();
 }
 
 function ensureTree(): void {
@@ -439,7 +463,7 @@ function initSearch(): CladeSearch {
     onSelectBurial: (code) => {
       activeSample = code;
       switchTab('ancient');
-      mapCtrl?.focusSample(code);
+      void loadAncientMap().then((ctrl) => ctrl?.focusSample(code));
       document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
     onSelectCountry: () => {
@@ -486,12 +510,18 @@ async function init(): Promise<void> {
   mountSuiteNav('ireland');
 
   const restPromise = fetchJson<Pick<IrelandAtlasData, 'lookup' | 'ancient'>>('./data/ireland-ydna-atlas.rest.json');
-  const mapPromise = import('./charts/ancientMap');
   restPromise.catch(() => {});
-  mapPromise.catch(() => {});
 
   const core = await fetchJson<Omit<IrelandAtlasData, 'lookup' | 'ancient'>>('./data/ireland-ydna-atlas.core.json');
   DATA = { ...core, lookup: [], ancient: { geocoded: [], pending_coords: [] } } as IrelandAtlasData;
+
+  restLoadedPromise = restPromise.then((rest) => {
+    DATA.lookup = rest.lookup;
+    DATA.ancient = rest.ancient;
+    paths = buildPaths(DATA.lookup);
+    restReady = true;
+  });
+  restLoadedPromise.catch(() => {});
 
   // Populate header, KPI strip & footer metadata
   const m = DATA.meta;
@@ -593,7 +623,8 @@ async function init(): Promise<void> {
     activeSample = st.tab === 'ancient' ? (st.sample ?? null) : null;
     switchTab(st.tab || 'composition');
     if (st.tab === 'ancient' && st.sample) {
-      mapCtrl?.focusSample(st.sample);
+      const targetSample = st.sample;
+      void loadAncientMap().then((ctrl) => ctrl?.focusSample(targetSample));
     }
   };
 
@@ -640,7 +671,7 @@ async function init(): Promise<void> {
     onOpenBurial: (code) => {
       activeSample = code;
       switchTab('ancient');
-      mapCtrl?.focusSample(code);
+      void loadAncientMap().then((ctrl) => ctrl?.focusSample(code));
       document.getElementById('panel-ancient')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
   });
@@ -657,12 +688,7 @@ async function init(): Promise<void> {
     timer = window.setTimeout(renderActiveTab, 180);
   });
 
-  const [rest, mod] = await Promise.all([restPromise, mapPromise]);
-  DATA.lookup = rest.lookup;
-  DATA.ancient = rest.ancient;
-  mapModule = mod;
-  paths = buildPaths(DATA.lookup);
-  restReady = true;
+  await restLoadedPromise;
   search = initSearch();
   compareCtrl.refresh();
   const typed = document.getElementById('atlas-lookup-input') as HTMLInputElement;

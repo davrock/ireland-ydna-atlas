@@ -1,6 +1,22 @@
 import * as d3 from 'd3';
 import * as topojson from 'topojson-client';
-import worldAtlas from 'world-atlas/countries-50m.json';
+import worldAtlasUrl from 'world-atlas/countries-50m.json?url';
+
+let cachedWorldAtlas: Promise<unknown> | null = null;
+function loadWorldAtlas(): Promise<unknown> {
+  if (!cachedWorldAtlas) {
+    cachedWorldAtlas = fetch(worldAtlasUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to load map geometry: HTTP ${res.status}`);
+        return res.json();
+      })
+      .catch((err) => {
+        cachedWorldAtlas = null;
+        throw err;
+      });
+  }
+  return cachedWorldAtlas;
+}
 import type { AncientSample, IrelandAtlasData } from '../types';
 import { copyText } from '../utils/atlasTools';
 import {
@@ -55,12 +71,13 @@ export interface AncientMapController {
   focusSample: (code: string) => void;
 }
 
-export function initAncientMapModule(
+export async function initAncientMapModule(
   data: IrelandAtlasData,
   tipShow: TipFn = showTip,
   tipHide: () => void = hideTip,
   onSelectSample?: (code: string | null) => void,
-): AncientMapController {
+): Promise<AncientMapController> {
+  const worldAtlas = await loadWorldAtlas();
   const container = document.getElementById('ancient-map-chart');
   const detailEl = document.getElementById('anc-detail');
   const tableEl = document.getElementById('anc-table');
