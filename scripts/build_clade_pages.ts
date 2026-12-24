@@ -111,6 +111,8 @@ const ancientSamples: CladeAncientSample[] = [...data.ancient.geocoded, ...data.
   site: s.site,
   culture: s.culture,
   time_period: s.time_period,
+  lat: s.lat,
+  lon: s.lon,
   mtdna: s.mtdna,
   pub: s.pub,
   doi: s.doi,

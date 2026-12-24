@@ -8,6 +8,8 @@ import {
   lowercasePreservingAcronyms,
   renderCladePageHtml,
   renderIndexPageHtml,
+  renderMiniMapSvg,
+  renderMiniTreeSvg,
   renderSitemapXml,
   type AtlasPageConfig,
   type CladeAncientSample,
@@ -318,4 +320,170 @@ test('close Formed/TMRCA pair near right edge clamps cleanly without exceeding v
   assert.ok(html.includes('0.46% share of R-S1194'));
   assert.match(html, /<text x="[^"]+" y="20" text-anchor="end"[^>]*>TMRCA /);
   assert.match(html, /<text x="[^"]+" y="44" text-anchor="end"[^>]*>Formed /);
+});
+
+test('renderMiniTreeSvg handles root, starburst, normal, and 0-tester terminal leaf cleanly', () => {
+  const mkNode = (clade: string, parent: string | null, testers: number, childCount = 0): CladePageModel => ({
+    clade,
+    parent,
+    groupLabel: 'R-L21',
+    groupColor: '#1d4ed8',
+    testers,
+    testersLabel: 'Men tested (FTDNA)',
+    formedMean: -2000,
+    tmrcaMean: -1800,
+    bottleneckYrs: 200,
+    childCount,
+    ancestors: parent ? [parent, clade] : [clade],
+    countries: null,
+    discoverUrl: `https://discover.familytreedna.com/y-dna/${clade}/story`,
+  });
+
+  const hasPage = new Set(['R-ROOT', 'R-MID', 'R-SIB', 'R-LEAF', 'R-K1', 'R-K2', 'R-K3', 'R-K4', 'R-K5', 'R-K6']);
+
+  // Root starburst with > 5 children
+  const root = mkNode('R-ROOT', null, 5000, 6);
+  const kids = ['R-K1', 'R-K2', 'R-K3', 'R-K4', 'R-K5', 'R-K6'].map((k, i) => mkNode(k, 'R-ROOT', 600 - i * 50));
+  const rootTree = renderMiniTreeSvg({ model: root, parentModel: null, siblings: [], children: kids, hasPage });
+  assert.ok(rootTree.includes('Root of atlas'));
+  assert.ok(rootTree.includes('href="../R-K1/"'));
+  assert.ok(rootTree.includes('+1 more sub-branches'));
+
+  // Terminal 0-tester leaf with parent & sibling
+  const parent = mkNode('R-MID', 'R-ROOT', 300, 2);
+  const sib = mkNode('R-SIB', 'R-ROOT', 150, 0);
+  const leaf = mkNode('R-LEAF', 'R-MID', 0, 0);
+  const leafTree = renderMiniTreeSvg({ model: leaf, parentModel: parent, siblings: [sib], children: [], hasPage });
+  assert.ok(leafTree.includes('href="../R-MID/"'));
+  assert.ok(leafTree.includes('href="../R-SIB/"'));
+  assert.ok(leafTree.includes('Terminal leaf'));
+  assert.ok(leafTree.includes('0 sub-branches in dataset'));
+  assert.ok(leafTree.includes('width="4"'));
+});
+
+test('renderMiniMapSvg renders geocoded pins, pending-only G1 fallback, and 0-geocoded notice', () => {
+  const paths = buildFullPaths([
+    { clade: 'A-PR2921', ancestors: ['A-PR2921'] },
+    { clade: 'R-L21', ancestors: ['A-PR2921', 'R-L21'] },
+    { clade: 'R-M222', ancestors: ['A-PR2921', 'R-L21', 'R-M222'] },
+  ]);
+  const full = (c: string) => paths.get(c);
+
+  // 1) Multi-point geocoded burials
+  const idxMulti = buildBurialIndex<CladeAncientSample>(
+    [
+      { code: 'rathlin1', name: 'Rathlin1', haplogroup: 'R-L21', year_mean: -1950, lat: 55.3, lon: -6.2, country: 'Ireland', site: 'Rathlin Island' },
+      { code: 'brit1', name: 'Amesbury', haplogroup: 'R-L21', year_mean: -2300, lat: 51.17, lon: -1.78, country: 'UK', site: 'Wiltshire' },
+    ],
+    full,
+  );
+  const matchMulti = idxMulti.nearest(paths.get('R-L21')!, 8);
+  const mapMulti = renderMiniMapSvg({ nearest: matchMulti, accentColor: '#1d4ed8' });
+  assert.equal(mapMulti.fallbackMode, false);
+  assert.ok(mapMulti.html.includes('<svg viewBox="0 0 840 300"'));
+  assert.ok(mapMulti.html.includes('<clipPath id="mm-clip">'));
+  assert.ok(mapMulti.html.includes('class="mm-land"'));
+  assert.ok(mapMulti.html.includes('>1</text>'));
+  assert.ok(mapMulti.html.includes('>2</text>'));
+  assert.ok(!mapMulti.html.includes('NaN'));
+
+  // 2) Single geocoded point
+  const idxSingle = buildBurialIndex<CladeAncientSample>(
+    [{ code: 'solo', name: 'Solo Burial', haplogroup: 'R-M222', year_mean: 400, lat: 53.3, lon: -6.2, country: 'Ireland' }],
+    full,
+  );
+  const mapSingle = renderMiniMapSvg({ nearest: idxSingle.nearest(paths.get('R-M222')!, 8), accentColor: '#1f5e46' });
+  assert.ok(mapSingle.html.includes('<svg viewBox="0 0 840 300"'));
+  assert.ok(!mapSingle.html.includes('NaN'));
+
+  // 3) Top limit=2 are pending coords while 3rd sample is geocoded -> G1 fallback
+  const idxFallback = buildBurialIndex<CladeAncientSample>(
+    [
+      { code: 'p1', name: 'Pending 1', haplogroup: 'R-M222', year_mean: 100, lat: null, lon: null, country: 'Ireland' },
+      { code: 'p2', name: 'Pending 2', haplogroup: 'R-M222', year_mean: 200, lat: null, lon: null, country: 'Ireland' },
+      { code: 'g1', name: 'Geocoded 3', haplogroup: 'R-M222', year_mean: 500, lat: 53.5, lon: -7.5, country: 'Ireland' },
+    ],
+    full,
+  );
+  const mapFallback = renderMiniMapSvg({ nearest: idxFallback.nearest(paths.get('R-M222')!, 2), accentColor: '#1f5e46' });
+  assert.equal(mapFallback.fallbackMode, true);
+  assert.ok(mapFallback.html.includes('>G1</text>'));
+  assert.ok(mapFallback.html.includes('class="map-key faint"'));
+
+  // 4) Zero geocoded coordinates anywhere on shared -> clean fallback text notice (no empty SVG)
+  const idxNone = buildBurialIndex<CladeAncientSample>(
+    [{ code: 'p0', name: 'Pending Only', haplogroup: 'R-M222', year_mean: 300, lat: null, lon: null, country: 'Ireland' }],
+    full,
+  );
+  const mapNone = renderMiniMapSvg({ nearest: idxNone.nearest(paths.get('R-M222')!, 8), accentColor: '#1f5e46' });
+  assert.ok(mapNone.html.includes('class="map-fallback muted"'));
+  assert.ok(!mapNone.html.includes('<svg'));
+});
+
+test('renderCladePageHtml renders Homeland/Diaspora & Enrichment callouts when present and omits when absent', () => {
+  const baseModel: CladePageModel = {
+    clade: 'R-S15363',
+    parent: 'R-S1194',
+    groupLabel: 'R-S1194',
+    groupColor: '#dc2626',
+    testers: 268,
+    testersLabel: 'Global Big Y testers',
+    formedMean: -2178,
+    tmrcaMean: -1928,
+    bottleneckYrs: 250,
+    childCount: 3,
+    ancestors: ['R-S1194', 'R-S15363'],
+    countries: {
+      ofClade: 'R-S15363',
+      isInherited: false,
+      rows: [
+        { country: 'Netherlands', count: 35, prevalencePct: 1.58, shareOfKnownPct: 22.0, enrichment: 3.1, enrichmentLabel: 'vs. S1194 avg', isDiaspora: false },
+        { country: 'United States', count: 80, prevalencePct: 0.25, shareOfKnownPct: 50.0, enrichment: 0.9, enrichmentLabel: 'vs. S1194 avg', isDiaspora: true },
+      ],
+    },
+    discoverUrl: 'https://discover.familytreedna.com/y-dna/R-S15363/story',
+  };
+  const withEnrich = renderCladePageHtml({
+    config: { ...testConfig, atlasId: 's1194', atlasShort: 'R-S1194' },
+    model: baseModel,
+    path: baseModel.ancestors,
+    parentTmrca: -2904,
+    children: [],
+    siblings: [],
+    hasPage: new Set(['R-S1194', 'R-S15363']),
+    aliases: [],
+    nearest: null,
+  });
+  assert.ok(withEnrich.includes('class="geo-callouts"'));
+  assert.ok(withEnrich.includes('Top Homeland'));
+  assert.ok(withEnrich.includes('Peak Enrichment'));
+  assert.ok(withEnrich.includes('Netherlands (3.1×)'));
+  assert.ok(withEnrich.includes('Diaspora Share'));
+  assert.ok(withEnrich.includes('50.0%'));
+  assert.ok(withEnrich.includes('geo-pill-homeland'));
+  assert.ok(withEnrich.includes('geo-pill-diaspora'));
+  assert.ok(withEnrich.includes('class="enrich-badge">3.10×</span>'));
+
+  const irelandModel: CladePageModel = {
+    ...baseModel,
+    clade: 'R-M222',
+    countries: {
+      ofClade: 'R-M222',
+      isInherited: false,
+      rows: [{ country: 'Ireland', count: 1200, prevalencePct: 12.4, shareOfKnownPct: 48.0 }],
+    },
+  };
+  const withoutEnrich = renderCladePageHtml({
+    config: { ...testConfig, atlasId: 'ireland', atlasShort: 'Ireland' },
+    model: irelandModel,
+    path: ['A-PR2921', 'R-M222'],
+    parentTmrca: -2500,
+    children: [],
+    siblings: [],
+    hasPage: new Set(['A-PR2921', 'R-M222']),
+    aliases: [],
+    nearest: null,
+  });
+  assert.ok(!withoutEnrich.includes('class="geo-callouts"'));
+  assert.ok(!withoutEnrich.includes('Peak Enrichment'));
 });

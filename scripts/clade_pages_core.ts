@@ -4,7 +4,10 @@
  * (dist/clade/clade.css), an A–Z / branch-grouped directory (dist/clade/index.html), and dist/sitemap.xml
  * for every subclade in an atlas dataset. Zero PII: only aggregate counts and published ancient DNA records.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import * as d3 from 'd3';
+import { feature } from 'topojson-client';
 import {
   PALEOCLIMATE_HORIZONS,
   SNP_ALIASES,
@@ -50,6 +53,8 @@ export interface CladeAncientSample extends LineageSample {
   site?: string | null;
   culture?: string | null;
   time_period?: string | null;
+  lat?: number | null;
+  lon?: number | null;
   mtdna?: string | null;
   pub?: string | null;
   doi?: string | null;
@@ -95,6 +100,7 @@ export interface CladePageModel {
 export interface BurialMatch<T extends LineageSample> {
   shared: string;
   samples: T[];
+  geocodedSamples?: T[];
   total: number;
 }
 
@@ -233,11 +239,22 @@ export function buildAliasMap(): Map<string, string[]> {
   return out;
 }
 
+export function hasValidCoords(s: CladeAncientSample): boolean {
+  return (
+    s.lat !== null &&
+    s.lat !== undefined &&
+    Number.isFinite(s.lat) &&
+    s.lon !== null &&
+    s.lon !== undefined &&
+    Number.isFinite(s.lon)
+  );
+}
+
 /**
  * O(S * D) precomputed index returning the same deepest shared clade, oldest-first order, and total count
  * as findNearestBurials() in src/utils/lineage.ts.
  */
-export function buildBurialIndex<T extends LineageSample>(
+export function buildBurialIndex<T extends CladeAncientSample>(
   samples: T[],
   fullPathOf: (clade: string) => string[] | undefined,
 ): BurialIndex<T> {
@@ -266,9 +283,15 @@ export function buildBurialIndex<T extends LineageSample>(
         const clade = path[i];
         const hits = buckets.get(clade);
         if (hits && hits.length > 0) {
+          const top = hits.slice(0, limit);
+          const hasTopCoords = top.some(hasValidCoords);
+          const geocodedSamples = hasTopCoords
+            ? top.filter(hasValidCoords)
+            : hits.slice(limit).filter(hasValidCoords).slice(0, limit);
           return {
             shared: clade,
-            samples: hits.slice(0, limit),
+            samples: top,
+            geocodedSamples,
             total: hits.length,
           };
         }
@@ -312,8 +335,8 @@ export function buildStylesheet(config: AtlasPageConfig): string {
   const accentD = config.accentDark ?? '#7da6ff';
   const softL = config.accentSoftLight ?? '#eff6ff';
   const softD = config.accentSoftDark ?? '#1f2b44';
-  const duskVars = `--bg:#16181d;--surface:#1e2128;--surface-alt:#252932;--border:#2e3440;--border-strong:#3e4554;--ink:#e6e2da;--ink-muted:#b6b3aa;--ink-faint:#9a978f;--accent:${accentD};--accent-soft:${softD};--warn-bg:#382b12;--warn-fg:#fcd34d;--warn-line:#d97706`;
-  return `:root{color-scheme:light;--bg:#faf9f6;--surface:#ffffff;--surface-alt:#f4f3ef;--border:#e2e8f0;--border-strong:#cbd5e1;--ink:#0f172a;--ink-muted:#475569;--ink-faint:#5a6672;--accent:${accentL};--accent-soft:${softL};--warn-bg:#fef3c7;--warn-fg:#92400e;--warn-line:#f59e0b;--font-serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;--font-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+const duskVars = `--bg:#16181d;--surface:#1e2128;--surface-alt:#252932;--border:#2e3440;--border-strong:#3e4554;--ink:#e6e2da;--ink-muted:#b6b3aa;--ink-faint:#9a978f;--accent:${accentD};--accent-soft:${softD};--warn-bg:#382b12;--warn-fg:#fcd34d;--warn-line:#d97706;--mm-ocean:#19202b;--mm-land:#2b303a;--mm-border:#475569;--ok-bg:#143326;--ok-fg:#6ee7b7`;
+  return `:root{color-scheme:light;--bg:#faf9f6;--surface:#ffffff;--surface-alt:#f4f3ef;--border:#e2e8f0;--border-strong:#cbd5e1;--ink:#0f172a;--ink-muted:#475569;--ink-faint:#5a6672;--accent:${accentL};--accent-soft:${softL};--warn-bg:#fef3c7;--warn-fg:#92400e;--warn-line:#f59e0b;--mm-ocean:#edf3f8;--mm-land:#e5e2d9;--mm-border:#cbd5e1;--ok-bg:#dcfce7;--ok-fg:#166534;--font-serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;--font-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 html[data-theme="dusk"]{color-scheme:dark;${duskVars}}
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]){color-scheme:dark;${duskVars}}}
 *,*::before,*::after{box-sizing:border-box}
@@ -385,6 +408,29 @@ html[data-theme="dusk"] .btn-primary{color:#0f172a}
 .horizon-legend{display:flex;flex-wrap:wrap;gap:.35rem .55rem;margin:.55rem 0 .25rem}
 .horizon-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.18rem .52rem;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);font-size:.78rem;color:var(--ink-muted);line-height:1.3}
 .horizon-swatch{width:.62rem;height:.62rem;border-radius:2px;flex:none;opacity:.78}
+.tree-wrap{margin-top:.85rem}
+.tree-box{fill:var(--surface-alt);stroke:var(--border-strong);stroke-width:1.1}
+.tree-box-cur{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.tree-box-muted{fill:var(--surface-alt);stroke:var(--border-strong);stroke-width:1;stroke-dasharray:4 3}
+.tree-link{text-decoration:none;cursor:pointer}
+.tree-link:hover .tree-box{stroke:var(--accent);stroke-width:1.6}
+.tree-edge{fill:none;stroke:var(--border-strong);stroke-width:1.5}
+.tree-edge-cur{fill:none;stroke:var(--accent);stroke-width:2;opacity:.75}
+.tree-bar-track{fill:var(--border);opacity:.65}
+.mm-ocean{fill:var(--mm-ocean)}
+.mm-land{fill:var(--mm-land);stroke:var(--mm-border);stroke-width:.7;stroke-linejoin:round}
+.map-key{margin:.35rem 0 .5rem;line-height:1.45}
+.map-fallback{padding:.6rem .8rem;border-radius:8px;background:var(--surface-alt);border:1px solid var(--border);margin:.4rem 0 .6rem;font-size:.88rem}
+.burial-num{display:inline-flex;align-items:center;justify-content:center;min-width:1.45rem;height:1.35rem;padding:0 .35rem;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.74rem;font-weight:700;font-variant-numeric:tabular-nums;margin-right:.4rem;vertical-align:middle}
+.geo-callouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.6rem;margin:.45rem 0 .85rem}
+.geo-callout{background:var(--surface-alt);border:1px solid var(--border);border-radius:9px;padding:.6rem .8rem}
+.geo-callout-lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-faint);font-weight:700}
+.geo-callout-val{font-size:1rem;font-weight:700;color:var(--ink);margin-top:.12rem;line-height:1.25}
+.geo-callout-sub{font-size:.78rem;color:var(--ink-muted);margin-top:.12rem}
+.geo-pill{display:inline-block;margin-left:.38rem;padding:.08rem .42rem;border-radius:999px;font-size:.7rem;font-weight:600;vertical-align:middle}
+.geo-pill-homeland{background:var(--ok-bg);color:var(--ok-fg)}
+.geo-pill-diaspora{background:var(--surface-alt);color:var(--ink-muted);border:1px solid var(--border)}
+.enrich-badge{display:inline-block;padding:.08rem .42rem;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-weight:700}
 .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{padding:.48rem .55rem .48rem 0;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
@@ -642,6 +688,345 @@ ${dots}
 </svg></div>`;
 }
 
+let cachedWorldCountries: d3.GeoPermissibleObjects | null | undefined;
+const featureBoundsCache = new WeakMap<object, [[number, number], [number, number]]>();
+
+export function loadWorldCountriesGeoJson(): d3.GeoPermissibleObjects {
+  if (cachedWorldCountries) return cachedWorldCountries;
+  const req = createRequire(import.meta.url);
+  const jsonPath = req.resolve('world-atlas/countries-110m.json');
+  const topo = JSON.parse(readFileSync(jsonPath, 'utf8')) as Parameters<typeof feature>[0] & {
+    objects: { countries: Parameters<typeof feature>[1] };
+  };
+  cachedWorldCountries = feature(topo, topo.objects.countries) as unknown as d3.GeoPermissibleObjects;
+  return cachedWorldCountries;
+}
+
+function getFeatureBounds(f: object): [[number, number], [number, number]] {
+  let b = featureBoundsCache.get(f);
+  if (!b) {
+    b = d3.geoBounds(f as d3.GeoPermissibleObjects);
+    featureBoundsCache.set(f, b);
+  }
+  return b;
+}
+
+function filterWorldForBounds(
+  world: d3.GeoPermissibleObjects,
+  minLon: number,
+  maxLon: number,
+  minLat: number,
+  maxLat: number,
+): d3.GeoPermissibleObjects {
+  const fc = world as { type?: string; features?: object[] };
+  if (fc.type !== 'FeatureCollection' || !Array.isArray(fc.features)) return world;
+  const vMinLon = minLon - 30;
+  const vMaxLon = maxLon + 30;
+  const vMinLat = minLat - 20;
+  const vMaxLat = maxLat + 20;
+  const kept = fc.features.filter((f) => {
+    const [[bMinLon, bMinLat], [bMaxLon, bMaxLat]] = getFeatureBounds(f);
+    if (bMaxLat < vMinLat || bMinLat > vMaxLat) return false;
+    if (bMinLon > bMaxLon) return true;
+    return bMaxLon >= vMinLon && bMinLon <= vMaxLon;
+  });
+  return { type: 'FeatureCollection', features: kept } as unknown as d3.GeoPermissibleObjects;
+}
+
+function roundSvgPath(d: string | null | undefined): string {
+  if (!d) return '';
+  return d.replace(/-?\d+\.\d+/g, (m) => Number(m).toFixed(1));
+}
+
+function truncTreeLabel(name: string, maxLen = 22): string {
+  return name.length > maxLen ? `${name.slice(0, maxLen - 1)}…` : name;
+}
+
+export function renderMiniTreeSvg(args: {
+  model: CladePageModel;
+  parentModel: CladePageModel | null;
+  siblings: CladePageModel[];
+  children: CladePageModel[];
+  hasPage: Set<string>;
+}): string {
+  const { model: m, parentModel, siblings, children, hasPage } = args;
+  const shownSiblings = siblings.slice(0, 4);
+  const extraSiblings = Math.max(0, siblings.length - shownSiblings.length);
+  const col2Nodes = [m, ...shownSiblings];
+  const shownChildren = children.slice(0, 5);
+  const extraChildren = Math.max(0, children.length - shownChildren.length);
+
+  const nodeH = 46;
+  const gapY = 10;
+  const stepY = nodeH + gapY;
+  const topY = 34;
+
+  const col2H = col2Nodes.length * nodeH + Math.max(0, col2Nodes.length - 1) * gapY + (extraSiblings > 0 ? 24 : 0);
+  const col3Count = Math.max(1, shownChildren.length);
+  const col3H = col3Count * nodeH + Math.max(0, col3Count - 1) * gapY + (extraChildren > 0 ? 24 : 0);
+  const bodyH = Math.max(col2H, col3H, 58);
+  const svgH = topY + bodyH + 14;
+
+  const col1X = 16;
+  const col1W = 210;
+  const col2X = 305;
+  const col2W = 230;
+  const col3X = 614;
+  const col3W = 210;
+
+  const allNodes = [m, ...(parentModel ? [parentModel] : []), ...shownSiblings, ...shownChildren];
+  const maxTesters = Math.max(1, ...allNodes.map((n) => n.testers));
+
+  const renderNodeCard = (
+    node: CladePageModel,
+    x: number,
+    y: number,
+    w: number,
+    isCurrent: boolean,
+  ): string => {
+    const barTrackW = w - 18;
+    const barW = node.testers > 0 ? Math.max(4, Math.round((barTrackW * node.testers) / maxTesters)) : 4;
+    const tmrcaStr =
+      node.tmrcaMean !== null && Number.isFinite(node.tmrcaMean) ? ` · ${fmtYearShort(node.tmrcaMean)}` : '';
+    const sub = `${fmtCompact(node.testers)} ${node.testers === 1 ? 'tester' : 'testers'}${tmrcaStr}`;
+    const boxCls = isCurrent ? 'tree-box-cur' : 'tree-box';
+    const titleFill = isCurrent ? 'var(--accent)' : 'var(--ink)';
+    const inner = `<rect x="${x}" y="${y}" width="${w}" height="${nodeH}" rx="8" class="${boxCls}"/>
+<title>${esc(node.clade)} (${node.testers.toLocaleString('en')} ${node.testers === 1 ? 'tester' : 'testers'})</title>
+<text x="${x + 10}" y="${y + 18}" font-size="11.5" font-weight="700" fill="${titleFill}">${esc(truncTreeLabel(node.clade))}</text>
+<text x="${x + 10}" y="${y + 32}" font-size="9.8" class="svg-muted">${esc(sub)}</text>
+<rect x="${x + 9}" y="${y + 38}" width="${barTrackW}" height="4" rx="2" class="tree-bar-track"/>
+<rect x="${x + 9}" y="${y + 38}" width="${barW}" height="4" rx="2" fill="${esc(node.groupColor)}" opacity="${node.testers > 0 ? '0.9' : '0.35'}"/>`;
+    if (!isCurrent && hasPage.has(node.clade)) {
+      return `<a href="${cladeHref(node.clade)}" class="tree-link">${inner}</a>`;
+    }
+    return inner;
+  };
+
+  const parts: string[] = [
+    `<div class="svg-wrap tree-wrap"><svg viewBox="0 0 840 ${svgH}" role="img" aria-label="Local phylogeny mini-tree around ${esc(m.clade)}">`,
+    `<text x="${col1X}" y="20" font-size="10" font-weight="700" class="svg-muted">PARENT</text>`,
+    `<text x="${col2X}" y="20" font-size="10" font-weight="700" class="svg-muted">${shownSiblings.length ? 'CLADE &amp; SIBLINGS' : 'CURRENT CLADE'}</text>`,
+    `<text x="${col3X}" y="20" font-size="10" font-weight="700" class="svg-muted">SUB-BRANCHES</text>`,
+  ];
+
+  const parentY = topY + Math.max(0, Math.round((col2Nodes.length * nodeH + Math.max(0, col2Nodes.length - 1) * gapY - nodeH) / 2));
+  const parentMidY = parentY + nodeH / 2;
+  const curMidY = topY + nodeH / 2;
+
+  // Edges Parent -> Col 2
+  col2Nodes.forEach((_, idx) => {
+    const ny = topY + idx * stepY;
+    const nMidY = ny + nodeH / 2;
+    const x1 = col1X + col1W;
+    const x2 = col2X;
+    const cx = (x1 + x2) / 2;
+    parts.push(
+      `<path d="M ${x1} ${parentMidY} C ${cx} ${parentMidY}, ${cx} ${nMidY}, ${x2} ${nMidY}" class="${idx === 0 ? 'tree-edge-cur' : 'tree-edge'}"/>`,
+    );
+  });
+
+  // Edges Current -> Col 3
+  if (shownChildren.length > 0) {
+    shownChildren.forEach((_, idx) => {
+      const cy = topY + idx * stepY;
+      const cMidY = cy + nodeH / 2;
+      const x1 = col2X + col2W;
+      const x2 = col3X;
+      const cx = (x1 + x2) / 2;
+      parts.push(`<path d="M ${x1} ${curMidY} C ${cx} ${curMidY}, ${cx} ${cMidY}, ${x2} ${cMidY}" class="tree-edge-cur"/>`);
+    });
+  } else {
+    parts.push(`<line x1="${col2X + col2W}" y1="${curMidY}" x2="${col3X}" y2="${curMidY}" class="tree-edge" stroke-dasharray="4 3"/>`);
+  }
+
+  // Col 1: Parent
+  if (parentModel) {
+    parts.push(renderNodeCard(parentModel, col1X, parentY, col1W, false));
+  } else if (m.parent) {
+    const pLink = hasPage.has(m.parent);
+    const pBox = `<rect x="${col1X}" y="${parentY}" width="${col1W}" height="${nodeH}" rx="8" class="tree-box-muted"/>
+<text x="${col1X + 10}" y="${parentY + 19}" font-size="11.5" font-weight="700" class="svg-text">${esc(truncTreeLabel(m.parent))}</text>
+<text x="${col1X + 10}" y="${parentY + 33}" font-size="9.8" class="svg-muted">Parent branch</text>`;
+    parts.push(pLink ? `<a href="${cladeHref(m.parent)}" class="tree-link">${pBox}</a>` : pBox);
+  } else {
+    parts.push(
+      `<rect x="${col1X}" y="${parentY}" width="${col1W}" height="${nodeH}" rx="8" class="tree-box-muted"/>`,
+      `<text x="${col1X + 10}" y="${parentY + 19}" font-size="11" font-weight="600" class="svg-muted">Root of atlas</text>`,
+      `<text x="${col1X + 10}" y="${parentY + 33}" font-size="9.8" class="svg-muted">No parent in dataset</text>`,
+    );
+  }
+
+  // Col 2: Current + Siblings
+  col2Nodes.forEach((n, idx) => {
+    parts.push(renderNodeCard(n, col2X, topY + idx * stepY, col2W, idx === 0));
+  });
+  if (extraSiblings > 0) {
+    const sy = topY + col2Nodes.length * stepY + 12;
+    parts.push(
+      `<a href="#sec-siblings" class="tree-link"><text x="${col2X + 4}" y="${sy}" font-size="10.5" font-weight="600" fill="var(--accent)">+${extraSiblings.toLocaleString('en')} more siblings ↓</text></a>`,
+    );
+  }
+
+  // Col 3: Direct sub-branches or Terminal leaf
+  if (shownChildren.length > 0) {
+    shownChildren.forEach((c, idx) => {
+      parts.push(renderNodeCard(c, col3X, topY + idx * stepY, col3W, false));
+    });
+    if (extraChildren > 0) {
+      const ky = topY + shownChildren.length * stepY + 12;
+      parts.push(
+        `<a href="#sec-kids" class="tree-link"><text x="${col3X + 4}" y="${ky}" font-size="10.5" font-weight="600" fill="var(--accent)">+${extraChildren.toLocaleString('en')} more sub-branches ↓</text></a>`,
+      );
+    }
+  } else {
+    parts.push(
+      `<rect x="${col3X}" y="${topY}" width="${col3W}" height="${nodeH}" rx="8" class="tree-box-muted"/>`,
+      `<text x="${col3X + 10}" y="${topY + 19}" font-size="11" font-weight="600" class="svg-muted">Terminal leaf</text>`,
+      `<text x="${col3X + 10}" y="${topY + 33}" font-size="9.8" class="svg-muted">0 sub-branches in dataset</text>`,
+    );
+  }
+
+  parts.push(`</svg></div>`);
+  return parts.join('');
+}
+
+export function renderMiniMapSvg<T extends CladeAncientSample>(args: {
+  nearest: BurialMatch<T> | null;
+  accentColor: string;
+  worldFeatures?: d3.GeoPermissibleObjects | null;
+}): { html: string; fallbackMode: boolean } {
+  const { nearest, accentColor } = args;
+  if (!nearest || nearest.total === 0) return { html: '', fallbackMode: false };
+
+  const listedPins: { sample: T; label: string }[] = [];
+  nearest.samples.forEach((s, idx) => {
+    if (hasValidCoords(s)) listedPins.push({ sample: s, label: String(idx + 1) });
+  });
+
+  const usingFallback = listedPins.length === 0 && (nearest.geocodedSamples?.length ?? 0) > 0;
+  const pins = usingFallback
+    ? nearest.geocodedSamples!.map((s, idx) => ({ sample: s, label: `G${idx + 1}` }))
+    : listedPins;
+
+  if (pins.length === 0) {
+    return {
+      html: `<p class="map-fallback muted">No geocoded ancient DNA coordinates recorded at or below <strong>${esc(nearest.shared)}</strong> yet &mdash; ${nearest.total.toLocaleString('en')} pending-coordinate ${nearest.total === 1 ? 'record is' : 'records are'} listed below.</p>`,
+      fallbackMode: false,
+    };
+  }
+
+  const world = args.worldFeatures === undefined ? loadWorldCountriesGeoJson() : args.worldFeatures;
+  const lons = pins.map((p) => p.sample.lon!);
+  const lats = pins.map((p) => p.sample.lat!);
+  const rawMinLon = Math.min(...lons);
+  const rawMaxLon = Math.max(...lons);
+  const rawMinLat = Math.min(...lats);
+  const rawMaxLat = Math.max(...lats);
+  const lonSpan = rawMaxLon - rawMinLon;
+  const latSpan = rawMaxLat - rawMinLat;
+
+  let projection: d3.GeoProjection;
+  let scopedWorld = world;
+  if (lonSpan > 180) {
+    const globalMultiPoint: d3.GeoPermissibleObjects = {
+      type: 'Feature',
+      geometry: {
+        type: 'MultiPoint',
+        coordinates: [
+          [-175, -55],
+          [175, 76],
+          [-175, 76],
+          [175, -55],
+        ],
+      },
+      properties: {},
+    };
+    projection = d3.geoNaturalEarth1().fitExtent(
+      [
+        [18, 18],
+        [822, 282],
+      ],
+      globalMultiPoint,
+    );
+  } else {
+    const padLon = Math.max(14, lonSpan * 0.28);
+    const padLat = Math.max(9, latSpan * 0.28);
+    const minLon = Math.max(-179.9, rawMinLon - padLon);
+    const maxLon = Math.min(179.9, rawMaxLon + padLon);
+    const minLat = Math.max(-60, rawMinLat - padLat);
+    const maxLat = Math.min(82, rawMaxLat + padLat);
+    if (world) scopedWorld = filterWorldForBounds(world, minLon, maxLon, minLat, maxLat);
+    const bboxMultiPoint: d3.GeoPermissibleObjects = {
+      type: 'Feature',
+      geometry: {
+        type: 'MultiPoint',
+        coordinates: [
+          [minLon, minLat],
+          [maxLon, maxLat],
+          [minLon, maxLat],
+          [maxLon, minLat],
+        ],
+      },
+      properties: {},
+    };
+    projection = d3.geoNaturalEarth1().fitExtent(
+      [
+        [18, 18],
+        [822, 282],
+      ],
+      bboxMultiPoint,
+    );
+  }
+
+  const pathGen = d3.geoPath(projection);
+  const landPathD = scopedWorld ? roundSvgPath(pathGen(scopedWorld)) : '';
+
+  const placed: [number, number][] = [];
+  const pinMarkup: string[] = [];
+  for (const p of pins) {
+    const pt = projection([p.sample.lon!, p.sample.lat!]);
+    if (!pt || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) continue;
+    const rawX = Math.max(28, Math.min(812, pt[0]));
+    const rawY = Math.max(28, Math.min(272, pt[1]));
+    let px = rawX;
+    let py = rawY;
+    for (let step = 0; step < 16; step++) {
+      const collides = placed.some(([ox, oy]) => Math.hypot(px - ox, py - oy) < 19);
+      if (!collides) break;
+      const angle = step * 2.399963229728653;
+      const dist = 16 + Math.floor(step / 4) * 8;
+      px = Math.max(30, Math.min(810, rawX + Math.cos(angle) * dist));
+      py = Math.max(30, Math.min(270, rawY + Math.sin(angle) * dist));
+    }
+    placed.push([px, py]);
+    const color = p.sample.color || accentColor;
+    const shifted = Math.hypot(px - rawX, py - rawY) > 10;
+    const leader = shifted
+      ? `<circle cx="${rawX.toFixed(1)}" cy="${rawY.toFixed(1)}" r="2.5" fill="${esc(color)}"/><line x1="${rawX.toFixed(1)}" y1="${rawY.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${esc(color)}" stroke-width="1" stroke-dasharray="2 2"/>`
+      : '';
+    const tip = `${p.label}: ${p.sample.name} (${fmtYear(p.sample.year_mean)}${p.sample.site ? `, ${p.sample.site}` : ''}${p.sample.country ? `, ${p.sample.country}` : ''})`;
+    pinMarkup.push(
+      `${leader}<g><title>${esc(tip)}</title><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9.5" fill="var(--surface)" stroke="${esc(color)}" stroke-width="2.4"/><text x="${px.toFixed(1)}" y="${(py + 3.4).toFixed(1)}" text-anchor="middle" font-size="9.2" font-weight="700" class="svg-text">${esc(p.label)}</text></g>`,
+    );
+  }
+
+  const keyHtml = usingFallback
+    ? `<p class="map-key faint">Map shows geocoded burials sharing ${esc(nearest.shared)} (${pins
+        .map((p) => `${esc(p.label)}: ${esc(p.sample.name)}${p.sample.country ? ` (${esc(p.sample.country)})` : ''}`)
+        .join('; ')}) because the oldest ${nearest.samples.length} listed below are awaiting coordinates.</p>`
+    : '';
+
+  const svg = `<div class="svg-wrap"><svg viewBox="0 0 840 300" role="img" aria-label="Regional map of ancient DNA burials sharing ${esc(nearest.shared)}">
+<defs><clipPath id="mm-clip"><rect x="18" y="18" width="804" height="264" rx="6"/></clipPath></defs>
+<rect x="18" y="18" width="804" height="264" rx="6" class="mm-ocean"/>
+<g clip-path="url(#mm-clip)">${landPathD ? `<path d="${landPathD}" class="mm-land"/>` : ''}${pinMarkup.join('')}</g>
+<rect x="18" y="18" width="804" height="264" rx="6" fill="none" class="svg-line" stroke-width="1"/>
+</svg></div>${keyHtml}`;
+
+  return { html: svg, fallbackMode: usingFallback };
+}
+
 function renderSuiteBar(currentAtlasId: AtlasId, clade: string | null, path: string[], upPrefix: string): string {
   const links = SUITE_ATLASES.map((a) => {
     if (a.id === currentAtlasId) {
@@ -719,13 +1104,15 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
   model: CladePageModel;
   path: string[];
   parentTmrca: number | null;
+  parentModel?: CladePageModel | null;
   children: CladePageModel[];
   siblings: CladePageModel[];
   hasPage: Set<string>;
   aliases: string[];
   nearest: BurialMatch<T> | null;
+  worldFeatures?: d3.GeoPermissibleObjects | null;
 }): string {
-  const { config, model: m, path, parentTmrca, children, siblings, hasPage, aliases, nearest } = args;
+  const { config, model: m, path, parentTmrca, parentModel = null, children, siblings, hasPage, aliases, nearest, worldFeatures } = args;
   const pageTitle = m.title
     ? `${m.title} · ${config.atlasShort} Y-DNA Atlas`
     : `${m.clade} · ${config.atlasShort} Y-DNA Atlas`;
@@ -807,11 +1194,11 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
         .join('')}</div>`
     : '';
 
-  // Geographic footprint
+  // Geographic footprint + Homeland/Diaspora & Enrichment callouts
   let geoSection = '';
   if (m.countries && m.countries.rows.length > 0) {
-    const sorted = [...m.countries.rows]
-      .filter((r) => r.count > 0)
+    const allPositive = m.countries.rows.filter((r) => r.count > 0);
+    const sorted = [...allPositive]
       .sort((a, b) => {
         if (b.prevalencePct !== null || a.prevalencePct !== null) {
           return (b.prevalencePct ?? -1) - (a.prevalencePct ?? -1);
@@ -822,8 +1209,57 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
     if (sorted.length > 0) {
       const hasPrev = sorted.some((r) => r.prevalencePct !== null);
       const hasLiving = sorted.some((r) => r.estLivingMen !== null && r.estLivingMen !== undefined && r.estLivingMen > 0);
-      const hasEnrich = sorted.some((r) => r.enrichment !== null && r.enrichment !== undefined);
-      const enrichLabel = sorted.find((r) => r.enrichmentLabel)?.enrichmentLabel ?? 'Enrichment';
+      const hasDiasporaFlag = allPositive.some((r) => r.isDiaspora !== undefined);
+      const hasEnrich = allPositive.some((r) => r.enrichment !== null && r.enrichment !== undefined);
+      const enrichLabel = allPositive.find((r) => r.enrichmentLabel)?.enrichmentLabel ?? 'Enrichment';
+
+      const callouts: string[] = [];
+      if (hasDiasporaFlag) {
+        const homeRows = allPositive
+          .filter((r) => !r.isDiaspora)
+          .sort((a, b) => (b.prevalencePct ?? -1) - (a.prevalencePct ?? -1) || b.count - a.count);
+        const topHome = homeRows[0];
+        if (topHome) {
+          const homeSubParts = [
+            topHome.prevalencePct !== null
+              ? `${fmtPct(topHome.prevalencePct)} prevalence`
+              : `${topHome.count.toLocaleString('en')} testers`,
+            topHome.enrichment !== null && topHome.enrichment !== undefined
+              ? `${topHome.enrichment.toFixed(1)}× ${topHome.enrichmentLabel ?? 'avg'}`
+              : '',
+          ].filter(Boolean);
+          callouts.push(
+            `<div class="geo-callout"><div class="geo-callout-lbl">Top Homeland</div><div class="geo-callout-val">${esc(topHome.country)}</div><div class="geo-callout-sub">${esc(homeSubParts.join(' · '))}</div></div>`,
+          );
+        }
+      }
+      if (hasEnrich) {
+        const topEnrich = [...allPositive]
+          .filter((r) => r.enrichment !== null && r.enrichment !== undefined && r.enrichment >= 1.2)
+          .sort((a, b) => (b.enrichment ?? 0) - (a.enrichment ?? 0))[0];
+        if (topEnrich) {
+          callouts.push(
+            `<div class="geo-callout"><div class="geo-callout-lbl">Peak Enrichment</div><div class="geo-callout-val">${esc(topEnrich.country)} (${topEnrich.enrichment!.toFixed(1)}×)</div><div class="geo-callout-sub">${esc(topEnrich.enrichmentLabel ?? 'vs. atlas avg')}${topEnrich.isDiaspora ? ' · diaspora' : ''}</div></div>`,
+          );
+        }
+      }
+      if (hasDiasporaFlag) {
+        const diasporaRows = allPositive.filter((r) => r.isDiaspora === true);
+        const diasporaCount = diasporaRows.reduce((s, r) => s + r.count, 0);
+        const totalCount = allPositive.reduce((s, r) => s + r.count, 0);
+        const totalKnownShare = allPositive.reduce((s, r) => s + (r.shareOfKnownPct ?? 0), 0);
+        const diasporaPct =
+          totalKnownShare > 0
+            ? diasporaRows.reduce((s, r) => s + (r.shareOfKnownPct ?? 0), 0)
+            : totalCount > 0
+              ? (100 * diasporaCount) / totalCount
+              : 0;
+        callouts.push(
+          `<div class="geo-callout"><div class="geo-callout-lbl">Diaspora Share</div><div class="geo-callout-val">${esc(fmtPct(diasporaPct))}</div><div class="geo-callout-sub">${diasporaRows.length ? `${diasporaRows.length} diaspora ${diasporaRows.length === 1 ? 'country' : 'countries'} (${diasporaCount.toLocaleString('en')} testers)` : 'Concentrated in homeland countries'}</div></div>`,
+        );
+      }
+      const calloutsHtml = callouts.length ? `<div class="geo-callouts">${callouts.join('')}</div>` : '';
+
       const maxVal = Math.max(
         ...sorted.map((r) => (hasPrev ? r.prevalencePct ?? 0 : r.count)),
         0.0001,
@@ -845,10 +1281,21 @@ export function renderCladePageHtml<T extends CladeAncientSample>(args: {
           const extraCell = hasLiving
             ? `<td class="num">${r.estLivingMen ? fmtCompact(r.estLivingMen) : '—'}</td>`
             : hasEnrich
-              ? `<td class="num">${r.enrichment !== null && r.enrichment !== undefined ? `${r.enrichment.toFixed(2)}×` : '—'}</td>`
+              ? `<td class="num">${
+                  r.enrichment !== null && r.enrichment !== undefined
+                    ? r.enrichment >= 1.5
+                      ? `<span class="enrich-badge">${r.enrichment.toFixed(2)}×</span>`
+                      : `${r.enrichment.toFixed(2)}×`
+                    : '—'
+                }</td>`
               : '';
+          const originPill = hasDiasporaFlag
+            ? r.isDiaspora
+              ? ' <span class="geo-pill geo-pill-diaspora">Diaspora</span>'
+              : ' <span class="geo-pill geo-pill-homeland">Homeland</span>'
+            : '';
           return `<tr>
-<td>${esc(r.country)}${r.isDiaspora ? ' <span class="faint">(diaspora)</span>' : ''}</td>
+<td>${esc(r.country)}${originPill}</td>
 <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:${pctW}%;background:${esc(m.groupColor)}"></div></div></td>
 <td class="num">${r.count.toLocaleString('en')}</td>
 ${prevCell}${extraCell}
@@ -858,6 +1305,7 @@ ${prevCell}${extraCell}
       geoSection = `<section class="panel" aria-labelledby="sec-geo">
 <div class="panel-head"><h2 id="sec-geo">Where ${esc(m.countries.ofClade)} is most common</h2><span class="faint">Top ${sorted.length} countries</span></div>
 ${inheritedNote}
+${calloutsHtml}
 <div class="scroll-x"><table>
 <thead><tr><th>Country</th><th aria-hidden="true"></th><th class="num">Tested</th>${hasPrev ? '<th class="num">Share of country</th>' : ''}${hasLiving ? '<th class="num">Est. living men</th>' : hasEnrich ? `<th class="num">${esc(enrichLabel)}</th>` : ''}</tr></thead>
 <tbody>${rowsHtml}</tbody>
@@ -866,7 +1314,7 @@ ${inheritedNote}
     }
   }
 
-  // Lineage ladder
+  // Lineage ladder & mini-tree
   const renderChain = (list: string[]) =>
     list
       .map((c) => (c === m.clade ? `<strong>${esc(c)}</strong>` : cladeLink(c, hasPage)))
@@ -876,6 +1324,7 @@ ${inheritedNote}
       ? `<p class="chain">${cladeLink(path[0], hasPage)}<span class="sep">&rsaquo;</span><span class="faint">&hellip;</span><span class="sep">&rsaquo;</span>${renderChain(path.slice(-8))}</p>
 <details><summary>Show all ${path.length} lineage steps</summary><p class="chain">${renderChain(path)}</p></details>`
       : `<p class="chain">${renderChain(path)}</p>`;
+  const miniTreeHtml = renderMiniTreeSvg({ model: m, parentModel, siblings, children, hasPage });
 
   // Direct sub-branches
   let childrenSection = '';
@@ -910,7 +1359,7 @@ ${
   // Siblings strip
   const siblingHtml =
     siblings.length > 0 && m.parent
-      ? `<div style="margin-top:1rem;"><h3 class="muted">Other branches under ${cladeLink(m.parent, hasPage)}</h3><div class="chips">${siblings
+      ? `<div id="sec-siblings" style="margin-top:1rem;"><h3 class="muted">Other branches under ${cladeLink(m.parent, hasPage)}</h3><div class="chips">${siblings
           .slice(0, 8)
           .map((s) => `<a class="chip" href="${cladeHref(s.clade)}">${esc(s.clade)}<span>${fmtCompact(s.testers)}</span></a>`)
           .join('')}</div></div>`
@@ -919,9 +1368,10 @@ ${
   // Closest ancient burials
   let ancientSection = '';
   if (nearest && nearest.samples.length > 0) {
+    const miniMap = renderMiniMapSvg({ nearest, accentColor: m.groupColor, worldFeatures });
     const timelineStrip = renderBurialTimelineSvg(nearest.samples, nearest.shared, m.groupColor);
     const listHtml = nearest.samples
-      .map((s) => {
+      .map((s, idx) => {
         const cite = getAncientCitation({
           code: s.code,
           name: s.name,
@@ -938,8 +1388,9 @@ ${
           s.culture || s.time_period || '',
           s.mtdna ? `mtDNA ${s.mtdna}` : '',
         ].filter(Boolean);
+        const pendingTag = !hasValidCoords(s) ? ' <span class="badge">Pending coords</span>' : '';
         return `<li>
-<div class="burial-top"><strong>${esc(s.name)}</strong><span class="faint">${esc(s.haplogroup)}</span></div>
+<div class="burial-top"><span><span class="burial-num" aria-label="Map marker ${idx + 1}">#${idx + 1}</span><strong>${esc(s.name)}</strong>${pendingTag}</span><span class="faint">${esc(s.haplogroup)}</span></div>
 <div class="burial-meta">${metaBits.map((b) => esc(b)).join(' &middot; ')}</div>
 <div class="burial-cite">${esc(cite.citation)} &middot; <a href="${esc(cite.doiUrl)}" target="_blank" rel="noopener">DOI ${esc(cite.doi)}</a></div>
 </li>`;
@@ -948,6 +1399,7 @@ ${
     ancientSection = `<section class="panel" aria-labelledby="sec-ancient">
 <div class="panel-head"><h2 id="sec-ancient">Closest ancient DNA burials</h2><span class="faint">${nearest.total.toLocaleString('en')} mapped</span></div>
 <p class="muted" style="margin:0 0 .5rem;">${nearest.total.toLocaleString('en')} published ${nearest.total === 1 ? 'burial shares' : 'burials share'} <strong>${cladeLink(nearest.shared, hasPage)}</strong> with ${esc(m.clade)}.${nearest.total > nearest.samples.length ? ` Showing the oldest ${nearest.samples.length}:` : ''}</p>
+${miniMap.html}
 ${timelineStrip}
 <ul class="burial-list">${listHtml}</ul>
 </section>`;
@@ -1027,6 +1479,7 @@ ${geoSection}
 <section class="panel" aria-labelledby="sec-lineage">
 <div class="panel-head"><h2 id="sec-lineage">Lineage</h2>${m.depth !== undefined ? `<span class="faint">Depth ${m.depth}</span>` : ''}</div>
 ${lineageHtml}
+${miniTreeHtml}
 ${siblingHtml}
 </section>
 
@@ -1227,6 +1680,7 @@ export function generateAtlasCladePages<T extends CladeAncientSample>(args: {
 
   const aliasMap = buildAliasMap();
   const burialIndex = buildBurialIndex(ancientSamples, (c) => fullPaths.get(c));
+  const worldFeatures = loadWorldCountriesGeoJson();
 
   const cladeRoot = `${outDir}/clade`;
   mkdirSync(cladeRoot, { recursive: true });
@@ -1234,7 +1688,8 @@ export function generateAtlasCladePages<T extends CladeAncientSample>(args: {
 
   for (const m of sorted) {
     const path = fullPaths.get(m.clade) ?? [m.clade];
-    const parentTmrca = m.parent ? (byClade.get(m.parent)?.tmrcaMean ?? null) : null;
+    const parentModel = m.parent ? (byClade.get(m.parent) ?? null) : null;
+    const parentTmrca = parentModel?.tmrcaMean ?? null;
     const children = childrenByParent.get(m.clade) ?? [];
     const siblings = m.parent ? (childrenByParent.get(m.parent) ?? []).filter((s) => s.clade !== m.clade) : [];
     const nearest = burialIndex.nearest(path, 8);
@@ -1243,7 +1698,7 @@ export function generateAtlasCladePages<T extends CladeAncientSample>(args: {
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       `${dir}/index.html`,
-      renderCladePageHtml({ config, model: m, path, parentTmrca, children, siblings, hasPage, aliases, nearest }),
+      renderCladePageHtml({ config, model: m, path, parentTmrca, parentModel, children, siblings, hasPage, aliases, nearest, worldFeatures }),
     );
   }
 
